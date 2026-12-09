@@ -1,0 +1,16 @@
+{
+  "potions": [
+    {"id": "health_potion", "name": "Bình Máu", "desc": "Hồi 20 HP.", "rarity": "common", "targeting": "self",
+     "effects": [{"type": "heal", "value": 20, "target": "self"}]},
+    {"id": "energy_potion", "name": "Bình Năng Lượng", "desc": "Nhận 2 Năng lượng ngay lập tức.", "rarity": "common", "targeting": "self",
+     "effects": [{"type": "energy", "value": 2, "target": "self"}]},
+    {"id": "fire_potion", "name": "Bình Lửa", "desc": "Gây 20 sát thương lên 1 kẻ địch.", "rarity": "common", "targeting": "singleEnemy",
+     "effects": [{"type": "pureDamage", "value": 20}]},
+    {"id": "block_potion", "name": "Bình Giáp", "desc": "Nhận 12 Giáp.", "rarity": "common", "targeting": "self",
+     "effects": [{"type": "block", "value": 12, "target": "self"}]},
+    {"id": "weak_potion", "name": "Bình Suy Nhược", "desc": "Gây 3 Weak lên 1 kẻ địch.", "rarity": "common", "targeting": "singleEnemy",
+     "effects": [{"type": "weak", "value": 3}]},
+    {"id": "strength_potion", "name": "Bình Sức Mạnh", "desc": "Nhận 2 Strength.", "rarity": "uncommon", "targeting": "self",
+     "effects": [{"type": "strength", "value": 2, "target": "self"}]}
+  ]
+}

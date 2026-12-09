@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "seed": 2718281828,
+  "currentStage": 11,
+  "player": {
+    "currentHp": 57,
+    "maxHp": 80,
+    "gold": 164
+  },
+  "masterDeck": [
+    {
+      "id": "strike",
+      "upgraded": false
+    },
+    {
+      "id": "strike",
+      "upgraded": true
+    },
+    {
+      "id": "defend",
+      "upgraded": false
+    },
+    {
+      "id": "bash",
+      "upgraded": false
+    },
+    {
+      "id": "twin_strike",
+      "upgraded": false
+    }
+  ],
+  "relics": [
+    "demon_blood"
+  ],
+  "potions": [
+    "health_potion"
+  ],
+  "stats": {
+    "enemiesKilled": 2,
+    "elitesKilled": 0,
+    "bossDefeated": false
+  }
+}

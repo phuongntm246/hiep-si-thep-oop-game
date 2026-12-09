@@ -1,0 +1,20 @@
+{
+  "relics": [
+    {"id": "demon_blood", "name": "Máu Quỷ", "desc": "Hồi 6 HP sau mỗi trận thắng.", "tier": "starter", "trigger": "onBattleWon",
+     "effects": [{"type": "heal", "value": 6, "target": "self"}]},
+    {"id": "strength_charm", "name": "Bùa Sức Mạnh", "desc": "Nhận 1 Strength khi bắt đầu trận.", "tier": "starter", "trigger": "onBattleStart",
+     "effects": [{"type": "strength", "value": 1, "target": "self"}]},
+    {"id": "iron_anchor", "name": "Mỏ Neo Sắt", "desc": "Nhận 10 Giáp khi bắt đầu trận.", "tier": "starter", "trigger": "onBattleStart",
+     "effects": [{"type": "block", "value": 10, "target": "self"}]},
+    {"id": "prep_bag", "name": "Túi Chuẩn Bị", "desc": "Rút thêm 2 lá khi bắt đầu trận.", "tier": "common", "trigger": "onBattleStart",
+     "effects": [{"type": "draw", "value": 2, "target": "self"}]},
+    {"id": "blood_vial", "name": "Lọ Máu", "desc": "Hồi 2 HP khi bắt đầu trận.", "tier": "common", "trigger": "onBattleStart",
+     "effects": [{"type": "heal", "value": 2, "target": "self"}]},
+    {"id": "war_drum", "name": "Trống Trận", "desc": "Gây 1 Vulnerable lên MỌI kẻ địch khi bắt đầu trận.", "tier": "common", "trigger": "onBattleStart",
+     "effects": [{"type": "vulnerable", "value": 1, "target": "allEnemies"}]},
+    {"id": "lantern", "name": "Đèn Lồng", "desc": "Nhận 1 Năng lượng khi bắt đầu trận.", "tier": "uncommon", "trigger": "onBattleStart",
+     "effects": [{"type": "energy", "value": 1, "target": "self"}]},
+    {"id": "bronze_shield", "name": "Khiên Đồng", "desc": "Nhận 3 Giáp đầu mỗi lượt.", "tier": "uncommon", "trigger": "onTurnStart",
+     "effects": [{"type": "block", "value": 3, "target": "self"}]}
+  ]
+}

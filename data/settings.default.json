@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "masterVolume": 0.8,
+  "animationSpeed": 1.0,
+  "animationSpeeds": [0.5, 1.0, 2.0]
+}

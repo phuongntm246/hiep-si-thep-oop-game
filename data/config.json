@@ -1,0 +1,40 @@
+{
+  "_comment": "Mọi thông số luật chơi. Giá trị có trong đặc tả (spec): player.name/maxHp/maxEnergy/startingGold/startingDeck, cards.maxCost (0–2), restSite.healPercent (30%), combat.weakDamageMultiplier (−25%), combat.vulnerableDamageMultiplier (+50%). Các giá trị còn lại là ĐỀ XUẤT (spec không nêu) và được liệt kê trong _proposals.",
+  "_proposals": [
+    "player.potionSlots", "player.startingPotions", "combat.drawPerTurn", "combat.maxHandSize",
+    "rewards.*", "shop.*", "score.*"
+  ],
+  "player": {
+    "name": "Hiệp Sĩ Thép",
+    "maxHp": 80,
+    "maxEnergy": 3,
+    "startingGold": 99,
+    "potionSlots": 3,
+    "startingDeck": [{"id": "strike", "count": 5}, {"id": "defend", "count": 4}, {"id": "bash", "count": 1}],
+    "startingRelics": [],
+    "startingPotions": ["health_potion"]
+  },
+  "combat": {"drawPerTurn": 5, "maxHandSize": 10, "weakDamageMultiplier": 0.75, "vulnerableDamageMultiplier": 1.5},
+  "cards": {"maxCost": 2},
+  "rewards": {
+    "NormalCombat": {"gold": {"min": 10, "max": 20},
+                     "cards": {"count": 3, "weights": {"common": 60, "uncommon": 35, "rare": 5}, "guaranteedRare": 0},
+                     "relic": false},
+    "EliteCombat": {"gold": {"min": 25, "max": 35},
+                    "cards": {"count": 3, "weights": {"common": 0, "uncommon": 60, "rare": 40}, "guaranteedRare": 1},
+                    "relic": true},
+    "Boss": {"gold": {"min": 100, "max": 100},
+             "cards": {"count": 0, "weights": {"common": 0, "uncommon": 0, "rare": 0}, "guaranteedRare": 0},
+             "relic": false}
+  },
+  "shop": {
+    "cardPrices": {"common": 50, "uncommon": 75, "rare": 150},
+    "potionPrices": {"common": 50, "uncommon": 75},
+    "relicPrices": {"common": 150, "uncommon": 200},
+    "cardRarityWeights": {"common": 60, "uncommon": 30, "rare": 10},
+    "removalPrice": 75,
+    "minDeckSize": 5
+  },
+  "restSite": {"healPercent": 30},
+  "score": {"perFloor": 100, "perEnemy": 20, "perElite": 50, "bossBonus": 500}
+}

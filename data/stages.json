@@ -1,0 +1,15 @@
+{
+  "stages": [
+    {"index": 1, "type": "NormalCombat", "title": "Slime Nhỏ", "enemies": ["slime_small"]},
+    {"index": 2, "type": "NormalCombat", "title": "Cultist", "enemies": ["cultist"]},
+    {"index": 3, "type": "EventTreasure", "title": "Rương Kho Báu Cổ",
+     "event": {"options": [{"type": "randomRelic", "tier": "starter"}, {"type": "gold", "value": 50}]}},
+    {"index": 4, "type": "NormalCombat", "title": "Goblin Trinh Sát", "enemies": ["goblin_scout", "goblin_scout"]},
+    {"index": 5, "type": "RestSite", "title": "Lửa trại giữa chặng"},
+    {"index": 6, "type": "EliteCombat", "title": "Hiệp Sĩ Hắc Ám", "enemies": ["dark_knight"]},
+    {"index": 7, "type": "Shop", "title": "Thương nhân", "shop": {"cards": 5, "potions": 2, "relics": 2, "cardRemoval": true}},
+    {"index": 8, "type": "NormalCombat", "title": "Pháp Sư Độc Dược (Khó)", "enemies": ["poison_mage"]},
+    {"index": 9, "type": "RestSite", "title": "Lửa trại trước cổng Boss"},
+    {"index": 10, "type": "Boss", "title": "Chúa Tể Hắc Ám", "enemies": ["dark_lord"]}
+  ]
+}

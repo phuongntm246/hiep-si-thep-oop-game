@@ -1,0 +1,129 @@
+#include "game/infra/save/SaveManager.h"
+
+#include <set>
+#include <stdexcept>
+#include <system_error>
+#include <utility>
+
+#include "io/FileIO.h"
+#include "json/JsonValue.h"
+
+namespace game::infra {
+
+using json::Json;
+using json::JsonValue;
+
+SaveManager::SaveManager(std::filesystem::path file, const core::IContentCatalog& catalog)
+    : file_(std::move(file)), catalog_(&catalog) {}
+
+namespace {
+
+core::RunSnapshot parseSnapshot(const JsonValue& root, const core::IContentCatalog& catalog) {
+    const JsonValue version = root.at("version");
+    if (version.integer() != SaveManager::kFormatVersion) version.fail("unsupported save version");
+
+    const JsonValue stageNode = root.at("currentStage");
+    const int stage = stageNode.integer();
+    if (stage < 1 || stage > catalog.stageCount()) stageNode.fail("currentStage outside 1.." + std::to_string(catalog.stageCount()));
+
+    std::vector<core::DeckEntry> deck;
+    for (const JsonValue& entry : root.at("masterDeck").items()) {
+        const JsonValue id = entry.at("id");
+        if (!catalog.hasCard(id.text())) id.fail("unknown card id \"" + id.text() + "\"");
+        deck.emplace_back(id.text(), entry.at("upgraded").boolean());
+    }
+    std::vector<std::string> relics;
+    std::set<std::string> seenRelics;
+    for (const JsonValue& id : root.at("relics").items()) {
+        if (!catalog.hasRelic(id.text())) id.fail("unknown relic id \"" + id.text() + "\"");
+        if (!seenRelics.insert(id.text()).second) id.fail("duplicate relic \"" + id.text() + "\"");
+        relics.push_back(id.text());
+    }
+    std::vector<std::string> potions;
+    const JsonValue potionList = root.at("potions");
+    for (const JsonValue& id : potionList.items()) {
+        if (!catalog.hasPotion(id.text())) id.fail("unknown potion id \"" + id.text() + "\"");
+        potions.push_back(id.text());
+    }
+    if (potions.size() > static_cast<std::size_t>(catalog.config().player().potionSlots()))
+        potionList.fail("more potions than potion slots");
+
+    const JsonValue player = root.at("player");
+    const JsonValue stats = root.at("stats");
+    try {
+        core::RunStats runStats(stats.at("enemiesKilled").integer(), stats.at("elitesKilled").integer(),
+                                stats.at("bossDefeated").boolean());
+        return core::RunSnapshot(root.at("seed").uint32(), stage, player.at("currentHp").integer(),
+                                 player.at("maxHp").integer(), player.at("gold").integer(), std::move(deck),
+                                 std::move(relics), std::move(potions), runStats);
+    } catch (const std::invalid_argument& e) {  // RunStats / RunSnapshot invariants
+        root.fail(e.what());
+    }
+}
+
+Json toJson(const core::RunSnapshot& snapshot) {
+    Json deck = Json::array();
+    for (const core::DeckEntry& entry : snapshot.deck()) deck.push_back({{"id", entry.cardId()}, {"upgraded", entry.upgraded()}});
+    return Json{{"version", SaveManager::kFormatVersion},
+                {"seed", snapshot.seed()},
+                {"currentStage", snapshot.currentStage()},
+                {"player", {{"currentHp", snapshot.currentHp()}, {"maxHp", snapshot.maxHp()}, {"gold", snapshot.gold()}}},
+                {"masterDeck", std::move(deck)},
+                {"relics", snapshot.relicIds()},
+                {"potions", snapshot.potionIds()},
+                {"stats",
+                 {{"enemiesKilled", snapshot.stats().enemiesKilled()},
+                  {"elitesKilled", snapshot.stats().elitesKilled()},
+                  {"bossDefeated", snapshot.stats().bossDefeated()}}}};
+}
+
+}  // namespace
+
+std::optional<core::RunSnapshot> SaveManager::readSnapshot() const {
+    const std::optional<std::string> text = io::readTextFile(file_);
+    if (!text) {
+        lastError_ = "no save file at " + file_.string();
+        return std::nullopt;
+    }
+    try {
+        const json::JsonDocument doc = json::JsonDocument::parse(*text, file_.filename().string());
+        std::optional<core::RunSnapshot> snapshot = parseSnapshot(doc.root(), *catalog_);
+        lastError_.clear();
+        return snapshot;
+    } catch (const DataLoadError& e) {  // invalid JSON or a broken rule; the file is left untouched
+        lastError_ = e.what();
+        return std::nullopt;
+    }
+}
+
+SaveStatus SaveManager::probe() const {
+    std::error_code ec;
+    if (!std::filesystem::exists(file_, ec)) {
+        lastError_ = "no save file at " + file_.string();
+        return SaveStatus::Missing;
+    }
+    return readSnapshot() ? SaveStatus::Valid : SaveStatus::Corrupt;
+}
+
+void SaveManager::save(const core::RunSession& session) const {
+    const std::string content = toJson(session.toSnapshot()).dump(2);
+    if (file_.has_parent_path()) {
+        std::error_code ec;
+        std::filesystem::create_directories(file_.parent_path(), ec);
+    }
+    io::writeFileAtomically(file_, content);
+}
+
+std::optional<RunBundle> SaveManager::load(const RunFactory& runs) const {
+    std::optional<core::RunSnapshot> snapshot = readSnapshot();
+    if (!snapshot) return std::nullopt;
+    return runs.restore(*snapshot);
+}
+
+void SaveManager::erase() const {
+    std::error_code ec;
+    std::filesystem::remove(file_, ec);
+    if (ec) throw SaveError("cannot delete " + file_.string() + ": " + ec.message());
+}
+
+}  // namespace game::infra

@@ -1,0 +1,38 @@
+{
+  "enemies": [
+    {"id": "slime_small", "name": "Slime Nhỏ", "tier": "normal", "maxHp": 30,
+     "moves": {
+       "tackle": {"name": "Húc", "intent": "attack", "effects": [{"type": "damage", "value": 6}]},
+       "harden": {"name": "Hóa cứng", "intent": "defend", "effects": [{"type": "block", "value": 5, "target": "self"}]}},
+     "ai": {"type": "sequence", "loop": ["tackle", "harden"]}},
+    {"id": "cultist", "name": "Cultist", "tier": "normal", "maxHp": 40,
+     "moves": {
+       "ritual": {"name": "Nghi lễ", "intent": "buff", "effects": [{"type": "strength", "value": 2, "target": "self"}]},
+       "dark_strike": {"name": "Đòn Hắc Ám", "intent": "attackBuff", "effects": [{"type": "damage", "value": 5}, {"type": "strength", "value": 2, "target": "self"}]}},
+     "ai": {"type": "sequence", "opening": ["ritual"], "loop": ["dark_strike"]}},
+    {"id": "goblin_scout", "name": "Goblin Trinh Sát", "tier": "normal", "maxHp": 22,
+     "moves": {
+       "double_stab": {"name": "Đâm liên hoàn", "intent": "attack", "effects": [{"type": "damage", "value": 3, "times": 2}]},
+       "dirty_trick": {"name": "Chơi bẩn", "intent": "debuff", "effects": [{"type": "weak", "value": 1}]}},
+     "ai": {"type": "weightedRandom", "moves": [{"move": "double_stab", "weight": 70}, {"move": "dirty_trick", "weight": 30}], "maxConsecutive": 2}},
+    {"id": "poison_mage", "name": "Pháp Sư Độc Dược", "tier": "normal", "maxHp": 65,
+     "moves": {
+       "toxic_hex": {"name": "Lời nguyền độc", "intent": "debuff", "effects": [{"type": "weak", "value": 2}, {"type": "vulnerable", "value": 2}]},
+       "poison_bolt": {"name": "Tia độc", "intent": "attack", "effects": [{"type": "damage", "value": 8}]}},
+     "ai": {"type": "sequence", "loop": ["toxic_hex", "poison_bolt", "poison_bolt"]}},
+    {"id": "dark_knight", "name": "Hiệp Sĩ Hắc Ám", "tier": "elite", "maxHp": 75,
+     "moves": {
+       "heavy_slash": {"name": "Chém nặng", "intent": "attack", "effects": [{"type": "damage", "value": 12}]},
+       "iron_guard": {"name": "Thủ thép", "intent": "defend", "effects": [{"type": "block", "value": 12, "target": "self"}]}},
+     "ai": {"type": "sequence", "loop": ["heavy_slash", "iron_guard"]}},
+    {"id": "dark_lord", "name": "Chúa Tể Hắc Ám", "tier": "boss", "maxHp": 150,
+     "moves": {
+       "dark_blade": {"name": "Hắc Kiếm", "intent": "attack", "effects": [{"type": "damage", "value": 14}]},
+       "shadow_wall": {"name": "Tường Bóng Tối", "intent": "defend", "effects": [{"type": "block", "value": 15, "target": "self"}]},
+       "cataclysm": {"name": "Cuồng Nộ", "intent": "attack", "effects": [{"type": "damage", "value": 20}]}},
+     "ai": {"type": "phased", "thresholdHp": 75,
+            "onEnter": [{"type": "strength", "value": 4, "target": "self"}],
+            "phase1": {"type": "sequence", "loop": ["dark_blade", "shadow_wall"]},
+            "phase2": {"type": "sequence", "loop": ["cataclysm", "cataclysm", "shadow_wall"]}}}
+  ]
+}
