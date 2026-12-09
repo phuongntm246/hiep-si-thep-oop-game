@@ -1,0 +1,5 @@
+build/
+dist/
+save.json
+settings.json
+~$*.docx
