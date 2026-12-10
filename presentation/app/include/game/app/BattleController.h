@@ -1,0 +1,48 @@
+#pragma once
+
+#include <memory>
+#include <optional>
+
+#include "game/app/ActiveRun.h"
+#include "game/app/AppServices.h"
+#include "game/app/BattleEventFeed.h"
+#include "game/app/BattleInputController.h"
+#include "game/app/BattleLayout.h"
+#include "game/app/BattleSession.h"
+#include "game/app/InputSnapshot.h"
+#include "game/app/SceneNavigator.h"
+#include "game/app/StageFlow.h"
+
+namespace game::app {
+
+// Flow of the battle screen: builds the battle for the current node, locks input while animating or outside the
+// player's turn, and hands the finished battle to StageFlow once the animations have drained.
+// Member order: the feed/input (which borrow the engine) are destroyed before the battle session.
+class BattleController final {
+public:
+    BattleController(AppServices& services, ActiveRun& run, SceneNavigator& nav);
+
+    void start();                               // engine.startBattle() (call once, in the scene's onEnter)
+    void handleInput(const InputSnapshot& input);  // ESC: cancel drag/targeting first, else open Pause
+    void update(float dtSeconds);               // animations at the settings' speed; battle over + idle -> Result
+    bool inputLocked() const;
+    std::optional<core::CommandResult> takeRejection() noexcept;  // last rejected command, once
+
+    const core::CombatEngine& engine() const noexcept { return battle_->engine(); }
+    const BattleLayout& layout() const noexcept { return layout_; }
+    const BattleEventFeed& feed() const noexcept { return *feed_; }
+    const BattleInputController& input() const noexcept { return input_; }
+    const core::Player& player() const noexcept { return battle_->engine().player(); }
+
+private:
+    AppServices& services_;
+    SceneNavigator& nav_;
+    StageFlow flow_;
+    std::unique_ptr<BattleSession> battle_;  // composition: lives with the screen
+    BattleLayout layout_;
+    std::unique_ptr<BattleEventFeed> feed_;  // destroyed before battle_ (detaches from the engine)
+    BattleInputController input_;
+    bool finished_ = false;
+};
+
+}  // namespace game::app

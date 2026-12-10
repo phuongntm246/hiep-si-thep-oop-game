@@ -1,0 +1,264 @@
+#include <vector>
+
+#include "app/AppTestSupport.h"
+#include "doctest/doctest.h"
+#include "game/app/BattleController.h"
+#include "game/app/BattleEventFeed.h"
+#include "game/app/BattleInputController.h"
+#include "game/app/BattleLayout.h"
+#include "game/app/BattleSession.h"
+#include "game/app/VisualEventQueue.h"
+#include "game/core/Card.h"
+#include "game/core/Enemy.h"
+#include "game/core/Player.h"
+
+using namespace game;
+using namespace game::test;
+using app::BattleInputController;
+using app::InputSnapshot;
+using app::Vec2;
+using Mode = BattleInputController::Mode;
+
+namespace {
+
+RunSetup allStrikes() {
+    RunSetup setup;
+    setup.deck.assign(10, core::DeckEntry("strike", false));
+    setup.potions = {"fire_potion"};
+    return setup;
+}
+
+// A battle on stage 1 with an input controller, as the battle screen would build it.
+struct InputBattle {
+    explicit InputBattle(const RunSetup& setup = allStrikes())
+        : bundle(makeRun(setup)), battle(bundle.session(), services()), input(battle.engine(), layout) {
+        battle.engine().startBattle();
+    }
+    core::CombatEngine& engine() { return battle.engine(); }
+    Vec2 card(std::size_t i) { return layout.handCard(i, engine().deck().size(core::Pile::Hand)).center(); }
+    Vec2 enemy() { return layout.enemy(0, engine().enemyCount()).center(); }
+
+    void drag(Vec2 from, Vec2 to, bool locked = false) {
+        InputSnapshot press;
+        press.mouse = from;
+        press.leftPressed = press.leftDown = true;
+        input.handle(press, locked);
+        InputSnapshot release;
+        release.mouse = to;
+        release.leftReleased = true;
+        input.handle(release, locked);
+    }
+    void click(Vec2 at, bool right = false) {
+        InputSnapshot in;
+        in.mouse = at;
+        (right ? in.rightPressed : in.leftPressed) = true;
+        input.handle(in, false);
+    }
+
+    infra::RunBundle bundle;
+    app::BattleSession battle;
+    app::BattleLayout layout;
+    BattleInputController input;
+};
+
+}  // namespace
+
+TEST_CASE("BattleInputController drop of targeted card on empty space sends nothing") {
+    InputBattle b;
+    b.drag(b.card(0), {640.0f, 100.0f});  // above the line but not on an enemy
+    CHECK(b.engine().deck().size(core::Pile::Hand) == 5);
+    CHECK(b.engine().player().currentEnergy() == 3);
+    CHECK(b.input.mode() == Mode::Idle);
+    CHECK_FALSE(b.input.lastRejection());
+}
+
+TEST_CASE("BattleInputController drop on enemy plays card") {
+    InputBattle b;
+    const int hp = b.engine().enemy(0).currentHp();
+    b.drag(b.card(0), b.enemy());
+    CHECK(b.engine().enemy(0).currentHp() == hp - 6);
+    CHECK(b.engine().player().currentEnergy() == 2);
+    CHECK(b.engine().deck().size(core::Pile::Hand) == 4);
+}
+
+TEST_CASE("BattleInputController drag state follows the pointer") {
+    InputBattle b;
+    InputSnapshot press;
+    press.mouse = b.card(2);
+    press.leftPressed = press.leftDown = true;
+    b.input.handle(press, false);
+    CHECK(b.input.mode() == Mode::DraggingCard);
+    CHECK(b.input.activeCard() == std::optional<std::size_t>(2));
+    InputSnapshot move;
+    move.mouse = b.enemy();
+    move.leftDown = true;
+    b.input.handle(move, false);
+    CHECK(b.input.hoveredEnemy() == std::optional<std::size_t>(0));
+    CHECK(b.input.cancel());
+    CHECK(b.input.mode() == Mode::Idle);
+    CHECK_FALSE(b.input.cancel());
+}
+
+TEST_CASE("BattleInputController insufficient energy returns card") {
+    InputBattle b;
+    for (int i = 0; i < 3; ++i) b.drag(b.card(0), b.enemy());
+    REQUIRE(b.engine().player().currentEnergy() == 0);
+    if (b.engine().outcome()) return;  // a very weak first enemy could already be dead; nothing left to test
+    b.drag(b.card(0), b.enemy());
+    CHECK(b.input.lastRejection() == std::optional<core::CommandResult>(core::CommandResult::NotEnoughEnergy));
+    CHECK(b.engine().deck().size(core::Pile::Hand) == 2);
+}
+
+TEST_CASE("BattleInputController ignores input while locked") {
+    InputBattle b;
+    b.drag(b.card(0), b.enemy(), true);
+    CHECK(b.engine().deck().size(core::Pile::Hand) == 5);
+    InputSnapshot endTurn;
+    endTurn.endTurnKey = true;
+    b.input.handle(endTurn, true);
+    CHECK(b.engine().turnCount() == 1);
+}
+
+TEST_CASE("BattleInputController end turn button ends the turn") {
+    InputBattle b;
+    b.click(b.layout.endTurnButton().center());
+    CHECK(b.engine().turnCount() == 2);
+}
+
+TEST_CASE("BattleInputController keyboard selection plays on enemy click") {
+    InputBattle b;
+    const int hp = b.engine().enemy(0).currentHp();
+    InputSnapshot digit;
+    digit.digitPressed = 1;
+    b.input.handle(digit, false);
+    CHECK(b.input.mode() == Mode::CardSelected);
+    b.click({640.0f, 50.0f});  // not an enemy: selection kept
+    CHECK(b.input.mode() == Mode::CardSelected);
+    b.click(b.enemy());
+    CHECK(b.engine().enemy(0).currentHp() == hp - 6);
+}
+
+TEST_CASE("BattleInputController potion targeting cancels on right click") {
+    InputBattle b;
+    b.click(b.layout.potionSlot(0).center());
+    CHECK(b.input.mode() == Mode::TargetingPotion);
+    b.click(b.enemy(), true);
+    CHECK(b.input.mode() == Mode::Idle);
+    CHECK(b.engine().player().potionAt(0) != nullptr);
+
+    b.click(b.layout.potionSlot(0).center());
+    b.click(b.enemy());
+    CHECK(b.engine().player().potionAt(0) == nullptr);
+}
+
+TEST_CASE("VisualEventQueue FIFO and busy until drained") {
+    using Kind = app::VisualEventQueue::Kind;
+    app::VisualEventQueue q;
+    CHECK_FALSE(q.busy());
+    q.push({Kind::Damage, core::Side::Enemy, 0, 6, 0.5f});
+    q.push({Kind::Block, core::Side::Player, 0, 5, 0.5f});
+    CHECK(q.startedCount() == 1);
+    q.update(0.25f, 1.0f);
+    REQUIRE(q.current());
+    CHECK(q.current()->kind == Kind::Damage);
+    CHECK(q.progress() == doctest::Approx(0.5f));
+    q.update(0.3f, 1.0f);
+    REQUIRE(q.current());
+    CHECK(q.current()->kind == Kind::Block);
+    CHECK(q.startedCount() == 2);
+    q.update(0.5f, 1.0f);
+    CHECK_FALSE(q.busy());
+}
+
+TEST_CASE("VisualEventQueue speed 2 halves duration") {
+    app::VisualEventQueue q;
+    q.push({app::VisualEventQueue::Kind::Damage, core::Side::Player, 0, 1, 0.5f});
+    q.update(0.2f, 2.0f);
+    CHECK(q.busy());
+    q.update(0.05f, 2.0f);
+    CHECK_FALSE(q.busy());
+}
+
+TEST_CASE("BattleLayout fits 10 cards inside screen width") {
+    app::BattleLayout layout;
+    std::vector<float> xs;
+    for (std::size_t i = 0; i < 10; ++i) {
+        const app::Rect r = layout.handCard(i, 10);
+        CHECK(r.x >= 0.0f);
+        CHECK(r.x + r.width <= app::kScreenWidth);
+        for (float x : xs) CHECK(x != r.x);
+        xs.push_back(r.x);
+    }
+    CHECK(layout.handCard(0, 10).y > layout.playLineY());
+}
+
+TEST_CASE("BattleEventFeed queues animations for engine events and detaches") {
+    InputBattle b;
+    {
+        app::BattleEventFeed feed(b.engine());
+        b.drag(b.card(0), b.enemy());
+        REQUIRE(feed.busy());
+        bool enemyHit = false;
+        app::VisualEventQueue copy = feed.queue();
+        while (const auto* event = copy.current()) {
+            enemyHit = enemyHit || (event->kind == app::VisualEventQueue::Kind::Damage && event->side == core::Side::Enemy);
+            copy.update(10.0f, 1.0f);
+        }
+        CHECK(enemyHit);
+    }
+    b.drag(b.card(0), b.enemy());  // the feed is gone: no dangling observer
+    CHECK(b.engine().player().currentEnergy() == 1);
+}
+
+TEST_CASE("BattleController victory waits for animations, then records it and opens Result") {
+    AppFixture f;
+    RunSetup setup = allStrikes();
+    f.startAt(setup);
+    app::BattleController battle(f.app, f.run, f.nav);
+    battle.start();
+    for (int turn = 0; turn < 50 && !battle.engine().outcome(); ++turn) {
+        battle.update(100.0f);  // drain animations
+        while (!battle.engine().outcome() && battle.engine().canPlay(0)) {
+            const Vec2 from = battle.layout().handCard(0, battle.engine().deck().size(core::Pile::Hand)).center();
+            InputSnapshot press;
+            press.mouse = from;
+            press.leftPressed = true;
+            battle.handleInput(press);
+            InputSnapshot release;
+            release.mouse = battle.layout().enemy(0, battle.engine().enemyCount()).center();
+            release.leftReleased = true;
+            battle.handleInput(release);
+            battle.update(100.0f);
+        }
+        if (!battle.engine().outcome()) {
+            InputSnapshot end;
+            end.endTurnKey = true;
+            battle.handleInput(end);
+        }
+    }
+    REQUIRE(battle.engine().outcome() == std::optional<core::BattleOutcome>(core::BattleOutcome::Victory));
+    battle.update(100.0f);
+    CHECK(f.run.session().victoryRecorded());
+    CHECK(f.nav.calls == std::vector<RecordingNavigator::Call>{{"replace", app::SceneId::Result}});
+    battle.update(100.0f);
+    CHECK(f.nav.calls.size() == 1);  // finished once
+}
+
+TEST_CASE("BattleController ESC opens Pause unless a drag is cancelled") {
+    AppFixture f;
+    f.startAt(allStrikes());
+    app::BattleController battle(f.app, f.run, f.nav);
+    battle.start();
+    battle.update(100.0f);
+    InputSnapshot press;
+    press.mouse = battle.layout().handCard(0, 5).center();
+    press.leftPressed = true;
+    battle.handleInput(press);
+    InputSnapshot esc;
+    esc.escPressed = true;
+    battle.handleInput(esc);
+    CHECK(f.nav.calls.empty());
+    CHECK(battle.input().mode() == Mode::Idle);
+    battle.handleInput(esc);
+    CHECK(f.nav.calls == std::vector<RecordingNavigator::Call>{{"push", app::SceneId::Pause}});
+}
