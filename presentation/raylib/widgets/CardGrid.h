@@ -1,0 +1,39 @@
+#pragma once
+
+#include "widgets/Button.h"
+#include "widgets/Widget.h"
+
+#include <optional>
+#include <vector>
+
+namespace game::core {
+class Card;
+}
+
+namespace game::ui {
+
+// Paged grid of card faces (Composite: built from CardWidgets + two paging Buttons). Used by the deck view,
+// the rest-site smith list and the shop's card removal. handle() reports a click via takeClicked().
+class CardGrid final : public Widget {
+public:
+    explicit CardGrid(const app::Rect& area);
+
+    void setCards(std::vector<const core::Card*> cards);  // non-owning; caller keeps them alive while shown
+    void draw(const ResourceCache& res) const override;
+    bool handle(const app::InputSnapshot& input) override;
+    std::optional<std::size_t> takeClicked() noexcept;  // index into the vector given to setCards
+
+private:
+    std::size_t perPage() const noexcept;
+    std::size_t pageCount() const noexcept;
+    app::Rect cellRect(std::size_t slotOnPage) const noexcept;
+
+    std::vector<const core::Card*> cards_;
+    std::size_t page_ = 0;
+    std::optional<std::size_t> hovered_;
+    std::optional<std::size_t> clicked_;
+    Button previous_;
+    Button next_;
+};
+
+}  // namespace game::ui

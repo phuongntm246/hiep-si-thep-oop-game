@@ -159,7 +159,7 @@ TEST_CASE("EnemyFactory_SlimeAlternatesAttackAndBlock") {
     RealBattle battle(1);
     battle.engine->startBattle();
     CHECK(battle.enemies[0]->nextIntent().baseDamage() == 6);
-    battle.engine->endTurn();
+    battle.engine->execute(game::core::EndTurnCommand{});
     CHECK(battle.player().currentHp() == 74);
     CHECK(battle.enemies[0]->nextIntent().type() == IntentType::Defend);
 }
@@ -169,7 +169,7 @@ TEST_CASE("EnemyFactory_CultistAttacksGrow7_9_11") {
     battle.engine->startBattle();
     const std::vector<int> expectedHp{80, 73, 64, 53};  // ritual, then 5+2, 5+4, 5+6
     for (int expected : expectedHp) {
-        battle.engine->endTurn();
+        battle.engine->execute(game::core::EndTurnCommand{});
         CHECK(battle.player().currentHp() == expected);
     }
 }
@@ -182,14 +182,14 @@ TEST_CASE("EnemyFactory_BuildsPhasedBossWithThreshold75") {
     CHECK(boss.nextIntent().baseDamage() == 14);  // phase 1 opens with Hắc Kiếm
 
     boss.takeDamage(74);  // 76 HP: still phase 1
-    battle.engine->endTurn();
+    battle.engine->execute(game::core::EndTurnCommand{});
     CHECK(battle.player().currentHp() == 80 - 14);
     CHECK(boss.strength() == 0);
 
-    battle.engine->endTurn();  // phase 1 shadow wall
+    battle.engine->execute(game::core::EndTurnCommand{});  // phase 1 shadow wall
     boss.clearBlock();
     boss.takeDamage(1);  // 75 HP: phase 2 starts on its next move
-    battle.engine->endTurn();
+    battle.engine->execute(game::core::EndTurnCommand{});
     CHECK(boss.strength() == 4);
     CHECK(battle.player().currentHp() == 80 - 14 - 24);  // Cuồng Nộ: 20 base + 4 Strength
 }

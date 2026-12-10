@@ -82,7 +82,7 @@ TEST_CASE("PlayCard_NotEnoughEnergy_Rejected_HandUnchanged") {
     CombatEngine& engine = b.start();
 
     CHECK_FALSE(engine.canPlay(0));
-    CHECK(engine.playCard(PlayCardCommand(0, 0)) == CommandResult::NotEnoughEnergy);
+    CHECK(engine.execute(PlayCardCommand(0, 0)) == CommandResult::NotEnoughEnergy);
     CHECK(b.hand() == 5);
     CHECK(engine.player().currentEnergy() == 3);
     CHECK(engine.enemy(0).currentHp() == 30);
@@ -96,13 +96,13 @@ TEST_CASE("PlayCard_InvalidTarget_DeadEnemy_Rejected") {
     b.enemies.push_back(slime(30));
     CombatEngine& engine = b.start();
 
-    REQUIRE(engine.playCard(PlayCardCommand(0, 0)) == CommandResult::Ok);
+    REQUIRE(engine.execute(PlayCardCommand(0, 0)) == CommandResult::Ok);
     REQUIRE_FALSE(engine.enemy(0).isAlive());
 
-    CHECK(engine.playCard(PlayCardCommand(0, 0)) == CommandResult::InvalidTarget);  // dead
-    CHECK(engine.playCard(PlayCardCommand(0, 7)) == CommandResult::InvalidTarget);  // no such enemy
-    CHECK(engine.playCard(PlayCardCommand(0)) == CommandResult::InvalidTarget);     // no target
-    CHECK(engine.playCard(PlayCardCommand(9, 1)) == CommandResult::InvalidCard);
+    CHECK(engine.execute(PlayCardCommand(0, 0)) == CommandResult::InvalidTarget);  // dead
+    CHECK(engine.execute(PlayCardCommand(0, 7)) == CommandResult::InvalidTarget);  // no such enemy
+    CHECK(engine.execute(PlayCardCommand(0)) == CommandResult::InvalidTarget);     // no target
+    CHECK(engine.execute(PlayCardCommand(9, 1)) == CommandResult::InvalidCard);
     CHECK(b.hand() == 4);
     CHECK(engine.player().currentEnergy() == 2);
 }
@@ -113,7 +113,7 @@ TEST_CASE("PlayCard_SpendsEnergy_MovesToDiscard") {
     b.enemies.push_back(slime());
     CombatEngine& engine = b.start();
 
-    CHECK(engine.playCard(PlayCardCommand(0, 0)) == CommandResult::Ok);
+    CHECK(engine.execute(PlayCardCommand(0, 0)) == CommandResult::Ok);
     CHECK(engine.player().currentEnergy() == 2);
     CHECK(b.hand() == 4);
     CHECK(b.pile(Pile::Discard) == 1);
@@ -130,7 +130,7 @@ TEST_CASE("PlayCard_PowerExhausts") {
     CombatEngine& engine = b.start();
 
     REQUIRE(engine.deck().cardAt(Pile::Hand, 0).id() == "inflame");
-    CHECK(engine.playCard(PlayCardCommand(0)) == CommandResult::Ok);
+    CHECK(engine.execute(PlayCardCommand(0)) == CommandResult::Ok);
     CHECK(engine.player().strength() == 2);
     CHECK(b.pile(Pile::Exhaust) == 1);
     CHECK(b.pile(Pile::Discard) == 0);
@@ -143,7 +143,7 @@ TEST_CASE("PlayCard_KillsLastEnemy_VictoryAndRelicHeal") {
     b.enemies.push_back(slime(6));
     CombatEngine& engine = b.start();
 
-    CHECK(engine.playCard(PlayCardCommand(0, 0)) == CommandResult::Ok);
+    CHECK(engine.execute(PlayCardCommand(0, 0)) == CommandResult::Ok);
 
     CHECK(engine.phase() == BattlePhase::Victory);
     CHECK(engine.outcome() == std::optional<BattleOutcome>(BattleOutcome::Victory));
@@ -159,31 +159,31 @@ TEST_CASE("PlayCard_DuringEnemyOrOver_Rejected") {
     std::vector<Enemy*> raw{b.enemies[0].get()};
     CombatEngine engine(b.player, raw, b.rng, standardRules());
 
-    CHECK(engine.playCard(PlayCardCommand(0, 0)) == CommandResult::NotPlayerTurn);  // not started
+    CHECK(engine.execute(PlayCardCommand(0, 0)) == CommandResult::NotPlayerTurn);  // not started
     CHECK_FALSE(engine.canUsePotions());
 
     std::vector<CommandResult> duringEnemyTurn;
     RecordingObserver reentrant;
     reentrant.hook = [&](const std::string& event) {
         if (event != "TurnStarted:Enemy:1") return;
-        duringEnemyTurn.push_back(engine.playCard(PlayCardCommand(0, 0)));
-        duringEnemyTurn.push_back(engine.usePotion(UsePotionCommand(0)));
-        duringEnemyTurn.push_back(engine.endTurn());
+        duringEnemyTurn.push_back(engine.execute(PlayCardCommand(0, 0)));
+        duringEnemyTurn.push_back(engine.execute(UsePotionCommand(0)));
+        duringEnemyTurn.push_back(engine.execute(EndTurnCommand{}));
         duringEnemyTurn.push_back(engine.canUsePotions() ? CommandResult::Ok : CommandResult::NotPlayerTurn);
     };
     engine.attach(reentrant);
     engine.startBattle();
-    REQUIRE(engine.endTurn() == CommandResult::Ok);
+    REQUIRE(engine.execute(EndTurnCommand{}) == CommandResult::Ok);
 
     CHECK(duringEnemyTurn == std::vector<CommandResult>(4, CommandResult::NotPlayerTurn));
     CHECK(engine.phase() == BattlePhase::PlayerTurn);
     CHECK(engine.turnCount() == 2);
 
-    REQUIRE(engine.playCard(PlayCardCommand(0, 0)) == CommandResult::Ok);  // kills the slime
+    REQUIRE(engine.execute(PlayCardCommand(0, 0)) == CommandResult::Ok);  // kills the slime
     REQUIRE(engine.phase() == BattlePhase::Victory);
-    CHECK(engine.playCard(PlayCardCommand(0, 0)) == CommandResult::BattleOver);
-    CHECK(engine.usePotion(UsePotionCommand(0)) == CommandResult::BattleOver);
-    CHECK(engine.endTurn() == CommandResult::BattleOver);
+    CHECK(engine.execute(PlayCardCommand(0, 0)) == CommandResult::BattleOver);
+    CHECK(engine.execute(UsePotionCommand(0)) == CommandResult::BattleOver);
+    CHECK(engine.execute(EndTurnCommand{}) == CommandResult::BattleOver);
     CHECK_FALSE(engine.canPlay(0));
     engine.detach(reentrant);
 }
@@ -197,15 +197,15 @@ TEST_CASE("DrawEffect_DoesNotReshufflePlayedCard") {
     REQUIRE(b.pile(Pile::Draw) == 0);
 
     SUBCASE("nothing to reshuffle") {
-        CHECK(engine.playCard(PlayCardCommand(0)) == CommandResult::Ok);
+        CHECK(engine.execute(PlayCardCommand(0)) == CommandResult::Ok);
         CHECK(b.hand() == 4);
         CHECK(b.pile(Pile::Draw) == 0);
         CHECK(b.pile(Pile::Discard) == 1);
         CHECK(engine.deck().cardAt(Pile::Discard, 0).id() == "draw");
     }
     SUBCASE("reshuffle holds only the earlier discard") {
-        REQUIRE(engine.playCard(PlayCardCommand(1, 0)) == CommandResult::Ok);  // a strike to discard
-        CHECK(engine.playCard(PlayCardCommand(0)) == CommandResult::Ok);
+        REQUIRE(engine.execute(PlayCardCommand(1, 0)) == CommandResult::Ok);  // a strike to discard
+        CHECK(engine.execute(PlayCardCommand(0)) == CommandResult::Ok);
         CHECK(b.hand() == 4);  // 3 strikes + the reshuffled strike
         for (std::size_t i = 0; i < b.hand(); ++i) CHECK(engine.deck().cardAt(Pile::Hand, i).id() == "strike");
         REQUIRE(b.pile(Pile::Discard) == 1);
@@ -221,10 +221,10 @@ TEST_CASE("EndTurn_DiscardsHand_TicksPlayerStatuses_EnemiesAct_NewTurn") {
     b.enemies.push_back(slime());
     CombatEngine& engine = b.start();
 
-    REQUIRE(engine.playCard(PlayCardCommand(0)) == CommandResult::Ok);
+    REQUIRE(engine.execute(PlayCardCommand(0)) == CommandResult::Ok);
     REQUIRE(engine.player().findStatus(StatusType::Weak)->stacks() == 2);
 
-    CHECK(engine.endTurn() == CommandResult::Ok);
+    CHECK(engine.execute(EndTurnCommand{}) == CommandResult::Ok);
 
     CHECK(engine.player().findStatus(StatusType::Weak)->stacks() == 1);
     CHECK(engine.player().currentHp() == 74);
@@ -244,9 +244,9 @@ TEST_CASE("EnemyTurn_ClearsEnemyBlockBeforeMove") {
     b.enemies.push_back(loopEnemy("Wall", 40, moves(defendMove(5))));
     CombatEngine& engine = b.start();
 
-    engine.endTurn();
+    engine.execute(EndTurnCommand{});
     CHECK(engine.enemy(0).block() == 5);  // kept through the player's turn
-    engine.endTurn();
+    engine.execute(EndTurnCommand{});
     CHECK(engine.enemy(0).block() == 5);  // cleared, then 5 again (not 10)
 }
 
@@ -256,9 +256,9 @@ TEST_CASE("EnemyTurn_PlayerBlockPersistsThroughEnemyTurn_ClearedNextTurn") {
     b.enemies.push_back(slime());
     CombatEngine& engine = b.start();
 
-    REQUIRE(engine.playCard(PlayCardCommand(0)) == CommandResult::Ok);
+    REQUIRE(engine.execute(PlayCardCommand(0)) == CommandResult::Ok);
     REQUIRE(engine.player().block() == 5);
-    engine.endTurn();
+    engine.execute(EndTurnCommand{});
 
     CHECK(engine.player().currentHp() == 79);  // 6 damage, 5 blocked
     CHECK(engine.player().block() == 0);
@@ -272,14 +272,14 @@ TEST_CASE("EnemyLoop_BreaksOnPlayerDeath_SecondEnemyDoesNotAct_Defeat") {
     b.enemies.push_back(loopEnemy("Shaman", 30, moves(buffMove(2))));
     CombatEngine& engine = b.start();
 
-    CHECK(engine.endTurn() == CommandResult::Ok);
+    CHECK(engine.execute(EndTurnCommand{}) == CommandResult::Ok);
 
     CHECK(engine.phase() == BattlePhase::Defeat);
     CHECK(engine.outcome() == std::optional<BattleOutcome>(BattleOutcome::Defeat));
     CHECK(engine.enemy(1).strength() == 0);
     CHECK(b.observer.has("BattleEnded:Defeat"));
     CHECK_FALSE(b.observer.has("TurnStarted:Player:2"));
-    CHECK(engine.endTurn() == CommandResult::BattleOver);
+    CHECK(engine.execute(EndTurnCommand{}) == CommandResult::BattleOver);
 }
 
 TEST_CASE("EnemyVulnerableFromBash_LastsTwoPlayerTurns") {
@@ -289,18 +289,18 @@ TEST_CASE("EnemyVulnerableFromBash_LastsTwoPlayerTurns") {
     b.enemies.push_back(loopEnemy("Target", 100, moves(attackMove(1))));
     CombatEngine& engine = b.start();
 
-    REQUIRE(engine.playCard(PlayCardCommand(0, 0)) == CommandResult::Ok);  // bash: 8, then Vulnerable 2
+    REQUIRE(engine.execute(PlayCardCommand(0, 0)) == CommandResult::Ok);  // bash: 8, then Vulnerable 2
     CHECK(engine.enemy(0).currentHp() == 92);
-    engine.endTurn();
+    engine.execute(EndTurnCommand{});
 
     REQUIRE(engine.enemy(0).findStatus(StatusType::Vulnerable) != nullptr);
     CHECK(engine.enemy(0).findStatus(StatusType::Vulnerable)->stacks() == 1);
-    REQUIRE(engine.playCard(PlayCardCommand(0, 0)) == CommandResult::Ok);
+    REQUIRE(engine.execute(PlayCardCommand(0, 0)) == CommandResult::Ok);
     CHECK(engine.enemy(0).currentHp() == 83);  // 9
-    engine.endTurn();
+    engine.execute(EndTurnCommand{});
 
     CHECK(engine.enemy(0).findStatus(StatusType::Vulnerable) == nullptr);
-    REQUIRE(engine.playCard(PlayCardCommand(0, 0)) == CommandResult::Ok);
+    REQUIRE(engine.execute(PlayCardCommand(0, 0)) == CommandResult::Ok);
     CHECK(engine.enemy(0).currentHp() == 77);  // 6
 }
 
@@ -312,7 +312,7 @@ TEST_CASE("Potion_Heal20_NoEnergyCost_Removed") {
     CombatEngine& engine = b.start();
 
     CHECK(engine.canUsePotions());
-    CHECK(engine.usePotion(UsePotionCommand(0)) == CommandResult::Ok);
+    CHECK(engine.execute(UsePotionCommand(0)) == CommandResult::Ok);
     CHECK(engine.player().currentHp() == 70);
     CHECK(engine.player().currentEnergy() == 3);
     CHECK(engine.player().potionAt(0) == nullptr);
@@ -326,7 +326,7 @@ TEST_CASE("Potion_EnergyPlus2") {
     b.enemies.push_back(slime());
     CombatEngine& engine = b.start();
 
-    CHECK(engine.usePotion(UsePotionCommand(0)) == CommandResult::Ok);
+    CHECK(engine.execute(UsePotionCommand(0)) == CommandResult::Ok);
     CHECK(engine.player().currentEnergy() == 5);
     CHECK(b.observer.has("Energy:5/3"));
 }
@@ -338,9 +338,9 @@ TEST_CASE("Potion_FireKillsLastEnemy_Victory") {
     b.enemies.push_back(slime(20));
     CombatEngine& engine = b.start();
 
-    CHECK(engine.usePotion(UsePotionCommand(0)) == CommandResult::InvalidTarget);  // needs a target
+    CHECK(engine.execute(UsePotionCommand(0)) == CommandResult::InvalidTarget);  // needs a target
     CHECK(engine.player().potionAt(0) != nullptr);
-    CHECK(engine.usePotion(UsePotionCommand(0, 0)) == CommandResult::Ok);
+    CHECK(engine.execute(UsePotionCommand(0, 0)) == CommandResult::Ok);
     CHECK(engine.phase() == BattlePhase::Victory);
     CHECK(engine.enemiesDefeated() == 1);
 }
@@ -351,8 +351,8 @@ TEST_CASE("Potion_EmptySlot_NoPotion") {
     b.enemies.push_back(slime());
     CombatEngine& engine = b.start();
 
-    CHECK(engine.usePotion(UsePotionCommand(1)) == CommandResult::NoPotion);
-    CHECK(engine.usePotion(UsePotionCommand(99)) == CommandResult::NoPotion);
+    CHECK(engine.execute(UsePotionCommand(1)) == CommandResult::NoPotion);
+    CHECK(engine.execute(UsePotionCommand(99)) == CommandResult::NoPotion);
 }
 
 TEST_CASE("Relic_BattleStartStrength_AppliedAfterRefill_NotCarriedOver") {
@@ -364,13 +364,13 @@ TEST_CASE("Relic_BattleStartStrength_AppliedAfterRefill_NotCarriedOver") {
     CombatEngine& engine = b.start();
 
     CHECK(engine.player().strength() == 1);
-    REQUIRE(engine.playCard(PlayCardCommand(0, 0)) == CommandResult::Ok);
+    REQUIRE(engine.execute(PlayCardCommand(0, 0)) == CommandResult::Ok);
     CHECK(engine.enemy(0).currentHp() == 13);
-    engine.endTurn();
+    engine.execute(EndTurnCommand{});
 
     CHECK(engine.player().strength() == 1);  // OnBattleStart fires on turn 1 only
-    REQUIRE(engine.playCard(PlayCardCommand(0, 0)) == CommandResult::Ok);
-    REQUIRE(engine.playCard(PlayCardCommand(0, 0)) == CommandResult::Ok);
+    REQUIRE(engine.execute(PlayCardCommand(0, 0)) == CommandResult::Ok);
+    REQUIRE(engine.execute(PlayCardCommand(0, 0)) == CommandResult::Ok);
     REQUIRE(engine.phase() == BattlePhase::Victory);
     CHECK(engine.player().strength() == 0);
     CHECK(engine.player().statuses().empty());
@@ -384,7 +384,7 @@ TEST_CASE("Relic_BattleStartEnergySurvivesFirstRefill") {
     CombatEngine& engine = b.start();
 
     CHECK(engine.player().currentEnergy() == 4);
-    engine.endTurn();
+    engine.execute(EndTurnCommand{});
     CHECK(engine.player().currentEnergy() == 3);
 }
 
@@ -410,7 +410,7 @@ TEST_CASE("PreviewIntentDamage_IncludesWeak") {
     CombatEngine& engine = b.start();
 
     CHECK(engine.previewIntentDamage(0) == 6);
-    REQUIRE(engine.playCard(PlayCardCommand(0, 0)) == CommandResult::Ok);
+    REQUIRE(engine.execute(PlayCardCommand(0, 0)) == CommandResult::Ok);
     CHECK(engine.previewIntentDamage(0) == 4);  // 6 * 0.75
     CHECK(engine.previewDamage(engine.player(), engine.enemy(0), 6) == 6);
 }
@@ -444,7 +444,7 @@ TEST_CASE("EnemiesDefeatedCount") {
     b.enemies.push_back(slime(6));
     CombatEngine& engine = b.start();
 
-    CHECK(engine.playCard(PlayCardCommand(0)) == CommandResult::Ok);
+    CHECK(engine.execute(PlayCardCommand(0)) == CommandResult::Ok);
     CHECK(engine.enemiesDefeated() == 2);
     CHECK(b.observer.count("Defeated:Slime") == 2);
     CHECK(engine.phase() == BattlePhase::Victory);
@@ -463,4 +463,57 @@ TEST_CASE("Engine_RejectsNoEnemies") {
     FakeRandom rng;
     CHECK_THROWS_AS(CombatEngine(b.player, {}, rng, standardRules()), std::invalid_argument);
     CHECK_THROWS_AS(CombatEngine(b.player, {nullptr}, rng, standardRules()), std::invalid_argument);
+}
+
+namespace {
+
+// A command the engine has never heard of: proves execute() dispatches through IBattleCommand (polymorphism).
+class ProbeCommand final : public IBattleCommand {
+public:
+    explicit ProbeCommand(std::vector<BattlePhase>& seen) : seen_(seen) {}
+    CommandResult execute(IBattleState& state) const override {
+        seen_.push_back(state.phase());
+        return state.phase() == BattlePhase::PlayerTurn ? CommandResult::Ok : CommandResult::NotPlayerTurn;
+    }
+
+private:
+    std::vector<BattlePhase>& seen_;
+};
+
+}  // namespace
+
+TEST_CASE("Execute_CustomCommand_DispatchedToCurrentState") {
+    Battle b;
+    b.addCards(10, strike);
+    b.enemies.push_back(slime(6));
+    std::vector<BattlePhase> seen;
+    const ProbeCommand probe(seen);
+    std::vector<Enemy*> raw{b.enemies[0].get()};
+    CombatEngine engine(b.player, raw, b.rng, standardRules());
+    RecordingObserver observer;
+    engine.attach(observer);
+
+    CHECK(engine.execute(probe) == CommandResult::NotPlayerTurn);  // no state yet: never reaches the command
+    CHECK(seen.empty());
+
+    engine.startBattle();
+    CHECK(engine.execute(probe) == CommandResult::Ok);
+
+    std::vector<CommandResult> duringEnemyTurn;
+    RecordingObserver reentrant;
+    reentrant.hook = [&](const std::string& event) {
+        if (event == "TurnStarted:Enemy:1") duringEnemyTurn.push_back(engine.execute(probe));
+    };
+    engine.attach(reentrant);
+    REQUIRE(engine.execute(EndTurnCommand{}) == CommandResult::Ok);
+    engine.detach(reentrant);
+    CHECK(duringEnemyTurn == std::vector<CommandResult>{CommandResult::NotPlayerTurn});
+
+    REQUIRE(engine.execute(PlayCardCommand(0, 0)) == CommandResult::Ok);  // kills the slime
+    REQUIRE(engine.phase() == BattlePhase::Victory);
+    observer.clear();
+    CHECK(engine.execute(probe) == CommandResult::NotPlayerTurn);
+    CHECK(observer.count("Rejected:" + std::to_string(static_cast<int>(CommandResult::NotPlayerTurn))) == 1);
+    CHECK(seen == std::vector<BattlePhase>{BattlePhase::PlayerTurn, BattlePhase::EnemyTurn, BattlePhase::Victory});
+    engine.detach(observer);
 }

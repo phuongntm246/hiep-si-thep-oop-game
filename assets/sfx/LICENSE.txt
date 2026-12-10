@@ -1,0 +1,4 @@
+The sound effects in this folder (click, card, hit, block, buy, error,
+victory, defeat .wav) were synthesised by tools/gen_sfx.py (no third-party
+samples). They are dedicated to the public domain under CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/

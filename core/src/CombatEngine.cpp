@@ -99,16 +99,8 @@ void CombatEngine::startBattle() {
     runTransitions();
 }
 
-CommandResult CombatEngine::playCard(const PlayCardCommand& cmd) {
-    return finishCommand(current_ ? current_->handlePlayCard(cmd) : CommandResult::NotPlayerTurn);
-}
-
-CommandResult CombatEngine::usePotion(const UsePotionCommand& cmd) {
-    return finishCommand(current_ ? current_->handleUsePotion(cmd) : CommandResult::NotPlayerTurn);
-}
-
-CommandResult CombatEngine::endTurn() {
-    return finishCommand(current_ ? current_->endTurn() : CommandResult::NotPlayerTurn);
+CommandResult CombatEngine::execute(const IBattleCommand& command) {
+    return finishCommand(current_ ? command.execute(*current_) : CommandResult::NotPlayerTurn);
 }
 
 BattlePhase CombatEngine::phase() const noexcept { return current_ ? current_->phase() : BattlePhase::NotStarted; }

@@ -7,6 +7,7 @@
 #include "game/core/CombatRules.h"
 #include "game/core/Commands.h"
 #include "game/core/DeckManager.h"
+#include "game/core/IBattleCommand.h"
 #include "game/core/IBattleStateHost.h"
 #include "game/core/ICombatContext.h"
 #include "game/core/ICombatObserver.h"
@@ -37,9 +38,9 @@ public:
     void detach(ICombatObserver& observer);
 
     void startBattle();  // throws std::logic_error if called twice
-    CommandResult playCard(const PlayCardCommand& cmd);
-    CommandResult usePotion(const UsePotionCommand& cmd);
-    CommandResult endTurn();
+    // Runs a player command on the current state; NotPlayerTurn before startBattle. A rejection is also
+    // reported to observers (onCommandRejected).
+    CommandResult execute(const IBattleCommand& command);
 
     BattlePhase phase() const noexcept;
     int turnCount() const override { return turn_; }
