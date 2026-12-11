@@ -19,7 +19,7 @@ class IBattleStateHost {
 public:
     virtual ~IBattleStateHost() = default;
     virtual Player& hostPlayer() = 0;
-    virtual std::vector<Enemy*>& hostEnemies() = 0;
+    virtual const std::vector<Enemy*>& hostEnemies() = 0;  // the list is read-only; the enemies themselves act
     virtual DeckManager& hostDeck() = 0;
     virtual ICombatContext& context() = 0;
     virtual const CombatRules& hostRules() = 0;

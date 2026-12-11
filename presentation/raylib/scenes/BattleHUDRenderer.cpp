@@ -1,4 +1,4 @@
-#include "scenes/BattleHUDView.h"
+#include "scenes/BattleHUDRenderer.h"
 
 #include "Draw.h"
 #include "widgets/Button.h"
@@ -70,9 +70,9 @@ std::string pileLabel(const char* name, std::size_t count) { return std::string(
 
 }  // namespace
 
-void BattleHUDView::update(float dtSeconds) {
+void BattleHUDRenderer::update(float dtSeconds) {
     time_ += dtSeconds;
-    const app::VisualEventQueue& queue = battle_.feed().queue();
+    const app::VisualEventQueue& queue = battle_.hudView().queue();
     if (queue.startedCount() == seenStarted_) {
         return;
     }
@@ -94,7 +94,7 @@ void BattleHUDView::update(float dtSeconds) {
             res_.play(Sfx::Card);
             break;
         case Kind::BattleEnded:
-            res_.play(battle_.feed().ended() == core::BattleOutcome::Victory ? Sfx::Victory : Sfx::Defeat);
+            res_.play(battle_.hudView().ended() == core::BattleOutcome::Victory ? Sfx::Victory : Sfx::Defeat);
             break;
         case Kind::Heal:
         case Kind::Status:
@@ -104,15 +104,15 @@ void BattleHUDView::update(float dtSeconds) {
     }
 }
 
-Vector2 BattleHUDView::anchorFor(core::Side side, std::size_t enemyIndex) const {
+Vector2 BattleHUDRenderer::anchorFor(core::Side side, std::size_t enemyIndex) const {
     const app::BattleLayout& layout = battle_.layout();
     const app::Rect r = side == core::Side::Player ? layout.player()
                                                    : layout.enemy(enemyIndex, battle_.engine().enemyCount());
     return Vector2{r.x + r.width / 2.0f, r.y + r.height * 0.35f};
 }
 
-Vector2 BattleHUDView::shakeFor(core::Side side, std::size_t enemyIndex) const {
-    const app::VisualEventQueue& queue = battle_.feed().queue();
+Vector2 BattleHUDRenderer::shakeFor(core::Side side, std::size_t enemyIndex) const {
+    const app::VisualEventQueue& queue = battle_.hudView().queue();
     const auto* event = queue.current();
     if (event == nullptr || event->kind != Kind::Damage || event->side != side ||
         (side == core::Side::Enemy && event->enemyIndex != enemyIndex)) {
@@ -122,7 +122,7 @@ Vector2 BattleHUDView::shakeFor(core::Side side, std::size_t enemyIndex) const {
     return Vector2{strength * std::sin(queue.progress() * 40.0f), 0.0f};
 }
 
-void BattleHUDView::draw() const {
+void BattleHUDRenderer::draw() const {
     drawBackground();
     drawTopBar();
     drawPotions();
@@ -136,7 +136,7 @@ void BattleHUDView::draw() const {
     drawTooltip();
 }
 
-void BattleHUDView::drawBackground() const {
+void BattleHUDRenderer::drawBackground() const {
     DrawRectangleGradientV(0, 0, static_cast<int>(app::kScreenWidth), 400, Color{26, 22, 40, 255},
                            Color{44, 36, 54, 255});
     DrawRectangleGradientV(0, 400, static_cast<int>(app::kScreenWidth), 320, Color{36, 30, 40, 255},
@@ -148,7 +148,7 @@ void BattleHUDView::drawBackground() const {
     DrawEllipse(240, 380, 130, 18, Color{0, 0, 0, 90});
 }
 
-void BattleHUDView::drawTopBar() const {
+void BattleHUDRenderer::drawTopBar() const {
     const core::CombatEngine& engine = battle_.engine();
     DrawRectangle(0, 0, static_cast<int>(app::kScreenWidth), 48, Color{12, 12, 20, 230});
     DrawLine(0, 48, static_cast<int>(app::kScreenWidth), 48, theme::panelBorder);
@@ -172,7 +172,7 @@ void BattleHUDView::drawTopBar() const {
                Vector2{app::kScreenWidth - 410.0f, 15}, theme::textDim);
 }
 
-void BattleHUDView::drawPotions() const {
+void BattleHUDRenderer::drawPotions() const {
     const core::CombatEngine& engine = battle_.engine();
     const core::Player& player = engine.player();
     const auto& input = battle_.input();
@@ -194,7 +194,7 @@ void BattleHUDView::drawPotions() const {
     }
 }
 
-void BattleHUDView::drawHealth(const core::Combatant& who, const app::Rect& box) const {
+void BattleHUDRenderer::drawHealth(const core::Combatant& who, const app::Rect& box) const {
     const app::Rect bar{box.x + 10.0f, box.y + box.height + 8.0f, box.width - 20.0f, 20.0f};
     draw::bar(bar, who.currentHp(), who.maxHp(), theme::hp, theme::hpBack);
     draw::textInBox(res_, FontRole::Small, std::to_string(who.currentHp()) + "/" + std::to_string(who.maxHp()), bar,
@@ -209,7 +209,7 @@ void BattleHUDView::drawHealth(const core::Combatant& who, const app::Rect& box)
     drawStatuses(who, Vector2{box.x + 6.0f, bar.y + 52.0f});
 }
 
-void BattleHUDView::drawStatuses(const core::Combatant& who, Vector2 topLeft) const {
+void BattleHUDRenderer::drawStatuses(const core::Combatant& who, Vector2 topLeft) const {
     float x = topLeft.x;
     for (const core::StatusEffect* status : who.statuses()) {
         const std::string label = app::text::of(status->type()) + " " + std::to_string(status->stacks());
@@ -221,7 +221,7 @@ void BattleHUDView::drawStatuses(const core::Combatant& who, Vector2 topLeft) co
     }
 }
 
-void BattleHUDView::drawPlayer() const {
+void BattleHUDRenderer::drawPlayer() const {
     const core::Player& player = battle_.engine().player();
     const app::Rect r = battle_.layout().player();
     const Vector2 shake = shakeFor(core::Side::Player, 0);
@@ -240,7 +240,7 @@ void BattleHUDView::drawPlayer() const {
     drawHealth(player, r);
 }
 
-void BattleHUDView::drawIntent(std::size_t enemyIndex, const app::Rect& box) const {
+void BattleHUDRenderer::drawIntent(std::size_t enemyIndex, const app::Rect& box) const {
     const core::CombatEngine& engine = battle_.engine();
     const core::Intent& intent = engine.enemy(enemyIndex).nextIntent();
     const Vector2 c{box.x + box.width / 2.0f, box.y - 28.0f};
@@ -268,9 +268,9 @@ void BattleHUDView::drawIntent(std::size_t enemyIndex, const app::Rect& box) con
     draw::textCentered(res_, FontRole::Small, app::text::of(intent.type()), Vector2{c.x, c.y - 30.0f}, theme::textDim);
 }
 
-void BattleHUDView::drawEnemies() const {
+void BattleHUDRenderer::drawEnemies() const {
     const core::CombatEngine& engine = battle_.engine();
-    const auto& queue = battle_.feed().queue();
+    const auto& queue = battle_.hudView().queue();
     const auto* event = queue.current();
     const std::size_t count = engine.enemyCount();
     for (std::size_t i = 0; i < count; ++i) {
@@ -307,7 +307,7 @@ void BattleHUDView::drawEnemies() const {
     }
 }
 
-void BattleHUDView::drawPilesAndEnergy() const {
+void BattleHUDRenderer::drawPilesAndEnergy() const {
     const core::CombatEngine& engine = battle_.engine();
     const core::DeckManager& deck = engine.deck();
     const app::BattleLayout& layout = battle_.layout();
@@ -337,7 +337,7 @@ void BattleHUDView::drawPilesAndEnergy() const {
     draw::textCentered(res_, FontRole::Small, app::text::kEnergy, Vector2{orb.x, orb.y - 50.0f}, theme::energy);
 }
 
-void BattleHUDView::drawEndTurn() const {
+void BattleHUDRenderer::drawEndTurn() const {
     Button button(app::text::kEndTurn, battle_.layout().endTurnButton(), ButtonStyle::Primary);
     button.setEnabled(!battle_.inputLocked());
     app::InputSnapshot hover;
@@ -346,7 +346,7 @@ void BattleHUDView::drawEndTurn() const {
     button.draw(res_);
 }
 
-void BattleHUDView::drawHand() const {
+void BattleHUDRenderer::drawHand() const {
     const core::CombatEngine& engine = battle_.engine();
     const core::DeckManager& deck = engine.deck();
     const auto& input = battle_.input();
@@ -396,7 +396,7 @@ void BattleHUDView::drawHand() const {
     }
 }
 
-void BattleHUDView::drawDragGuide() const {
+void BattleHUDRenderer::drawDragGuide() const {
     const auto& input = battle_.input();
     const core::DeckManager& deck = battle_.engine().deck();
     const auto active = input.activeCard();
@@ -439,8 +439,8 @@ void BattleHUDView::drawDragGuide() const {
                        Vector2{app::kScreenWidth / 2.0f, 440.0f}, theme::gold);
 }
 
-void BattleHUDView::drawAnimation() const {
-    const auto& queue = battle_.feed().queue();
+void BattleHUDRenderer::drawAnimation() const {
+    const auto& queue = battle_.hudView().queue();
     const auto* event = queue.current();
     if (event == nullptr) {
         return;
@@ -474,7 +474,7 @@ void BattleHUDView::drawAnimation() const {
                 banner = app::text::kBossPhase;
                 color = theme::bad;
             } else {
-                const bool won = battle_.feed().ended() == core::BattleOutcome::Victory;
+                const bool won = battle_.hudView().ended() == core::BattleOutcome::Victory;
                 banner = won ? app::text::kVictory : app::text::kDefeat;
                 color = won ? theme::gold : theme::bad;
             }
@@ -491,7 +491,7 @@ void BattleHUDView::drawAnimation() const {
     }
 }
 
-void BattleHUDView::drawTooltip() const {
+void BattleHUDRenderer::drawTooltip() const {
     const core::CombatEngine& engine = battle_.engine();
     // Weak / Vulnerable explanations when the pointer is over a combatant.
     auto tipFor = [&](const core::Combatant& who, const app::Rect& r) -> std::string {
@@ -501,9 +501,9 @@ void BattleHUDView::drawTooltip() const {
         std::string tip;
         for (const core::StatusEffect* status : who.statuses()) {
             if (status->type() == core::StatusType::Weak) {
-                tip += std::string(tip.empty() ? "" : "\n") + app::text::kWeakTip;
+                tip += std::string(tip.empty() ? "" : "\n") + app::text::weakTip(engine.rules().weakMultiplier());
             } else if (status->type() == core::StatusType::Vulnerable) {
-                tip += std::string(tip.empty() ? "" : "\n") + app::text::kVulnerableTip;
+                tip += std::string(tip.empty() ? "" : "\n") + app::text::vulnerableTip(engine.rules().vulnerableMultiplier());
             }
         }
         return tip;

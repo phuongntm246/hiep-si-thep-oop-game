@@ -19,9 +19,13 @@ public:
     bool isCompleted() const noexcept { return completed_; }
     bool isCombat() const noexcept { return core::isCombat(type_); }
     NodeState stateFor(int currentStage) const noexcept;  // Completed if done; Available if current; else Locked
-    void markCompleted() noexcept { completed_ = true; }  // idempotent; RunSession is the caller
 
 private:
+    // Only RunSession may complete a node, so "every node before the current one is completed, none after" holds
+    // even though the nodes are held non-const elsewhere.
+    friend class RunSession;
+    void markCompleted() noexcept { completed_ = true; }  // idempotent
+
     int stageIndex_;
     NodeType type_;
     std::string title_;

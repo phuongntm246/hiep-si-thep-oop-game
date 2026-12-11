@@ -18,6 +18,12 @@ public:
     AudioDevice& operator=(const AudioDevice&) = delete;
 
     bool ready() const { return IsAudioDeviceReady(); }
+    // Non-const: changes the device's global state, so only holders of a mutable AudioDevice& may call it.
+    void setMasterVolume(float volume01) {
+        if (ready()) {
+            SetMasterVolume(volume01);
+        }
+    }
 };
 
 }  // namespace game::ui

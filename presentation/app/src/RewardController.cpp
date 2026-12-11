@@ -2,8 +2,6 @@
 
 #include <stdexcept>
 
-#include "game/core/Random.h"
-
 namespace game::app {
 
 RewardController::RewardController(AppServices& services, ActiveRun& run, SceneNavigator& nav)
@@ -13,8 +11,7 @@ RewardController::RewardController(AppServices& services, ActiveRun& run, SceneN
         summary_.emplace(services.game.score().summarize(session));
         return;
     }
-    core::Random rng(session.stageSeed(session.currentStage()));
-    reward_.emplace(services.game.rewards().generate(session, rng));
+    reward_.emplace(services.game.rewards().generate(session, *run.stageRandom()));
     for (const std::string& id : reward_->cardChoices()) choices_.push_back(services.game.cards().createCard(id, false));
 }
 
@@ -30,6 +27,11 @@ std::optional<std::string> RewardController::relicName() const {
 
 void RewardController::chooseCard(std::size_t index) {
     if (index < choices_.size()) chosen_ = index;
+}
+
+void RewardController::skipCard() {
+    chosen_.reset();
+    confirm();
 }
 
 void RewardController::confirm() {

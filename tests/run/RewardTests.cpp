@@ -57,6 +57,30 @@ TEST_CASE("Reward_EliteHasRareAndUnownedRelic") {
     }
 }
 
+// Regression (review-core #1): starter relics are treasure-only, so an elite never drops one, even when the
+// player owns no relic and the starter tier makes up most of the unowned pool.
+TEST_CASE("Reward_EliteRelicIsNeverStarterTier") {
+    const RewardRule& rule = services().content().config().reward(NodeType::EliteCombat);
+    for (unsigned seed = 0; seed < 60; ++seed) {
+        infra::RunBundle run = wonRunAt(6);
+        Random rng(seed);
+        const CombatReward reward = services().rewards().generate(run.session(), rng);
+        REQUIRE(reward.relicId().has_value());
+        const RelicTier tier = services().content().relic(*reward.relicId()).tier();
+        CHECK(tier != RelicTier::Starter);
+        CHECK(rule.dropsRelicTier(tier));
+    }
+}
+
+TEST_CASE("Reward_EliteWithOnlyStarterRelicsLeftHasNoRelic") {
+    RunSetup setup;
+    for (const RelicDefinition* relic : services().content().relics())
+        if (relic->tier() != RelicTier::Starter) setup.relics.push_back(relic->id());
+    infra::RunBundle run = wonRunAt(6, setup);
+    Random rng(1);
+    CHECK_FALSE(services().rewards().generate(run.session(), rng).relicId().has_value());
+}
+
 TEST_CASE("Reward_EliteWithEveryRelicOwnedHasNoRelic") {
     RunSetup setup;
     for (const RelicDefinition* relic : services().content().relics()) setup.relics.push_back(relic->id());

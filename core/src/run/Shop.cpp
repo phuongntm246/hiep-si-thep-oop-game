@@ -6,62 +6,55 @@
 #include "../Require.h"
 #include "ContentPicker.h"
 #include "game/core/run/ShopGenerator.h"
+#include "game/core/run/ShopOffers.h"
 
 namespace game::core {
 
-namespace {
+ShopOffer::ShopOffer(int price) : price_(detail::requireNonNegative(price, "ShopOffer price")) {}
 
-bool hasFreePotionSlot(const Player& player) {
+ShopResult ShopOffer::precheck(const Player& /*player*/) const { return ShopResult::Ok; }
+
+CardOffer::CardOffer(const CardDefinition& card, int price, const ICardFactory& factory)
+    : ShopOffer(price), card_(card), factory_(factory) {}
+
+void CardOffer::grantTo(Player& player) const { player.addCard(factory_.createCard(card_.id(), false)); }
+
+PotionOffer::PotionOffer(const PotionDefinition& potion, int price, const IPotionFactory& factory)
+    : ShopOffer(price), potion_(potion), factory_(factory) {}
+
+ShopResult PotionOffer::precheck(const Player& player) const {
     for (std::size_t slot = 0; slot < static_cast<std::size_t>(player.potionSlots()); ++slot)
-        if (!player.potionAt(slot)) return true;
-    return false;
+        if (!player.potionAt(slot)) return ShopResult::Ok;
+    return ShopResult::PotionSlotsFull;
 }
 
-}  // namespace
+void PotionOffer::grantTo(Player& player) const { player.addPotion(factory_.createPotion(potion_.id())); }
 
-ShopOffer::ShopOffer(ItemKind kind, std::string id, int price)
-    : kind_(kind), id_(std::move(id)), price_(detail::requireNonNegative(price, "ShopOffer price")) {
-    if (id_.empty()) throw std::invalid_argument("ShopOffer id must not be empty");
-}
+RelicOffer::RelicOffer(const RelicDefinition& relic, int price, const IRelicFactory& factory)
+    : ShopOffer(price), relic_(relic), factory_(factory) {}
 
-Shop::Shop(std::vector<ShopOffer> offers, int removalPrice, bool removalOffered, int minDeckSize,
-           const ICardFactory& cards, const IRelicFactory& relics, const IPotionFactory& potions)
+void RelicOffer::grantTo(Player& player) const { player.addRelic(factory_.createRelic(relic_.id())); }
+
+Shop::Shop(std::vector<std::unique_ptr<ShopOffer>> offers, int removalPrice, bool removalOffered, int minDeckSize)
     : offers_(std::move(offers)),
       removalPrice_(detail::requireNonNegative(removalPrice, "Shop removalPrice")),
       removalOffered_(removalOffered),
-      minDeckSize_(detail::requirePositive(minDeckSize, "Shop minDeckSize")),
-      cards_(&cards),
-      relics_(&relics),
-      potions_(&potions) {}
+      minDeckSize_(detail::requirePositive(minDeckSize, "Shop minDeckSize")) {
+    detail::requireNoNulls(offers_, "Shop offers");
+}
+
+const ShopOffer& Shop::offer(std::size_t index) const { return *offers_.at(index); }
 
 ShopResult Shop::buy(RunSession& session, std::size_t offerIndex) {
     if (offerIndex >= offers_.size()) return ShopResult::InvalidIndex;
-    ShopOffer& offer = offers_[offerIndex];
+    ShopOffer& offer = *offers_[offerIndex];
     if (offer.sold_) return ShopResult::SoldOut;
     Player& player = session.player();
-    if (offer.kind() == ItemKind::Potion && !hasFreePotionSlot(player)) return ShopResult::PotionSlotsFull;
+    if (const ShopResult check = offer.precheck(player); check != ShopResult::Ok) return check;
     if (player.gold() < offer.price()) return ShopResult::NotEnoughGold;
 
-    switch (offer.kind()) {  // build the item before paying so a factory error changes nothing
-        case ItemKind::Card: {
-            std::unique_ptr<Card> card = cards_->createCard(offer.id(), false);
-            player.trySpendGold(offer.price());
-            player.addCard(std::move(card));
-            break;
-        }
-        case ItemKind::Potion: {
-            std::unique_ptr<Potion> potion = potions_->createPotion(offer.id());
-            player.trySpendGold(offer.price());
-            player.addPotion(std::move(potion));
-            break;
-        }
-        case ItemKind::Relic: {
-            std::unique_ptr<Relic> relic = relics_->createRelic(offer.id());
-            player.trySpendGold(offer.price());
-            player.addRelic(std::move(relic));
-            break;
-        }
-    }
+    offer.grantTo(player);  // may throw before anything changed; paying afterwards cannot fail
+    player.trySpendGold(offer.price());
     offer.sold_ = true;
     return ShopResult::Ok;
 }
@@ -88,24 +81,26 @@ Shop ShopGenerator::generate(const RunSession& session, IRandom& rng) const {
     const ShopLayout& layout = catalog_.stage(session.currentStage()).shop();
     const ShopRules& rules = catalog_.config().shop();
 
-    std::vector<ShopOffer> offers;
-    for (const std::string& id : detail::pickCards(catalog_, layout.cards(), 0, rules.cardWeights(), rng))
-        offers.emplace_back(ItemKind::Card, id, rules.cardPrice(catalog_.card(id).rarity()));
+    // The only place that maps data kinds to concrete offers (like TreasureGenerator for event options).
+    std::vector<std::unique_ptr<ShopOffer>> offers;
+    for (const std::string& id : detail::pickCards(catalog_, layout.cards(), 0, rules.cardWeights(), rng)) {
+        const CardDefinition& card = catalog_.card(id);
+        offers.push_back(std::make_unique<CardOffer>(card, rules.cardPrice(card.rarity()), cards_));
+    }
 
     std::vector<const PotionDefinition*> potionPool;
     for (const PotionDefinition* potion : catalog_.potions())
         if (rules.sellsPotionRarity(potion->rarity())) potionPool.push_back(potion);
     for (const PotionDefinition* potion : detail::pickDistinct(std::move(potionPool), layout.potions(), rng))
-        offers.emplace_back(ItemKind::Potion, potion->id(), rules.potionPrice(potion->rarity()));
+        offers.push_back(std::make_unique<PotionOffer>(*potion, rules.potionPrice(potion->rarity()), potions_));
 
     std::vector<const RelicDefinition*> relicPool;
     for (const RelicDefinition* relic : detail::unownedRelics(catalog_, session.player()))
         if (rules.sellsRelicTier(relic->tier())) relicPool.push_back(relic);
     for (const RelicDefinition* relic : detail::pickDistinct(std::move(relicPool), layout.relics(), rng))
-        offers.emplace_back(ItemKind::Relic, relic->id(), rules.relicPrice(relic->tier()));
+        offers.push_back(std::make_unique<RelicOffer>(*relic, rules.relicPrice(relic->tier()), relics_));
 
-    return Shop(std::move(offers), rules.removalPrice(), layout.cardRemoval(), rules.minDeckSize(), cards_, relics_,
-                potions_);
+    return Shop(std::move(offers), rules.removalPrice(), layout.cardRemoval(), rules.minDeckSize());
 }
 
 }  // namespace game::core

@@ -11,14 +11,15 @@ namespace game::core {
 class SequenceAI final : public IEnemyAI {
 public:
     SequenceAI(std::vector<EnemyMove> opening, std::vector<EnemyMove> loop);  // loop non-empty
-    const EnemyMove& decideNextMove(const Enemy& self) override;
+    void decideNextMove(const Enemy& self) override;
+    const EnemyMove* plannedMove() const noexcept override { return planned_; }
     void executeMove(Enemy& self, ICombatContext& ctx) override;
 
 private:
     std::vector<EnemyMove> opening_;
     std::vector<EnemyMove> loop_;
     std::size_t step_ = 0;
-    const EnemyMove* planned_ = nullptr;  // points into opening_/loop_
+    const EnemyMove* planned_ = nullptr;  // points into opening_/loop_; kept after running (still the shown intent)
 };
 
 }  // namespace game::core

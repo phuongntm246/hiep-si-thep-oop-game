@@ -152,12 +152,13 @@ int RarityWeights::weight(Rarity rarity) const noexcept {
     return 0;
 }
 
-RewardRule::RewardRule(GoldRange gold, int cardCount, RarityWeights weights, int guaranteedRare, bool relic)
+RewardRule::RewardRule(GoldRange gold, int cardCount, RarityWeights weights, int guaranteedRare,
+                       std::set<RelicTier> relicTiers)
     : gold_(gold),
       cardCount_(detail::requireNonNegative(cardCount, "Reward card count")),
       weights_(weights),
       guaranteedRare_(detail::requireNonNegative(guaranteedRare, "Reward guaranteedRare")),
-      relic_(relic) {
+      relicTiers_(std::move(relicTiers)) {
     if (guaranteedRare_ > cardCount_) throw std::invalid_argument("Reward guaranteedRare must be <= count");
     if (cardCount_ > guaranteedRare_ && weights_.total() == 0)
         throw std::invalid_argument("Reward weights must not all be 0 when cards are rolled");
@@ -174,9 +175,11 @@ ShopRules::ShopRules(std::map<Rarity, int> cardPrices, std::map<Rarity, int> pot
     requirePrices(cardPrices_, "Shop card price");
     requirePrices(potionPrices_, "Shop potion price");
     requirePrices(relicPrices_, "Shop relic price");
+    // Same rule as RewardRule: the card roll needs a non-zero total. Every rolled rarity needs a price because a
+    // sold-out rarity falls back to any other one, so a bad config fails here at load, not on entering a shop.
+    if (cardWeights_.total() == 0) throw std::invalid_argument("Shop card weights must not all be 0");
     for (const Rarity rarity : {Rarity::Common, Rarity::Uncommon, Rarity::Rare})
-        if (cardWeights_.weight(rarity) > 0 && !sellsCardRarity(rarity))
-            throw std::invalid_argument("Shop card rarity with weight > 0 has no price");
+        if (!sellsCardRarity(rarity)) throw std::invalid_argument("Shop card prices need common, uncommon and rare");
 }
 
 int ShopRules::cardPrice(Rarity rarity) const { return priceOf(cardPrices_, rarity, "ShopRules::cardPrice"); }

@@ -30,9 +30,9 @@ public:
     const std::vector<std::unique_ptr<core::Card>>& cardChoices() const noexcept { return choices_; }  // previews
     std::optional<std::string> relicName() const;  // Elite reward
     void chooseCard(std::size_t index);            // out of range: ignored
-    void skipCard() noexcept { chosen_.reset(); }  // "Bỏ qua thẻ thưởng"
+    void skipCard();  // "Bỏ qua thẻ thưởng" (UC06 alt): no card, gold/relic still claimed, stage completed
     std::optional<std::size_t> chosen() const noexcept { return chosen_; }
-    void confirm();                                // claim -> StageFlow::completeStage
+    void confirm();                                // claim (chosen card, if any) -> StageFlow::completeStage
 
     // ---- Summary mode ----
     const core::RunSummary& summary() const;  // precondition: mode() == Summary

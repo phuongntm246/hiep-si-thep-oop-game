@@ -12,12 +12,18 @@
 
 namespace game::core {
 
+class TreasureEvent;
+
 // Strategy/Polymorphism: one choice of an event; the event applies it without knowing which kind it is.
+// apply is private (NVI + friend): only TreasureEvent::choose can run it, so its take-one-only rule holds.
 class IEventOption {
 public:
     virtual ~IEventOption() = default;
     virtual std::string label() const = 0;        // button text, e.g. "Nhận 50 Vàng"
     virtual std::string description() const = 0;  // detail text (relic effect); may be empty
+
+private:
+    friend class TreasureEvent;
     virtual void apply(RunSession& session) const = 0;
 };
 
@@ -27,9 +33,10 @@ public:
     int amount() const noexcept { return amount_; }
     std::string label() const override;
     std::string description() const override { return {}; }
-    void apply(RunSession& session) const override;
 
 private:
+    void apply(RunSession& session) const override;
+
     int amount_;
 };
 
@@ -39,9 +46,10 @@ public:
     const std::string& relicId() const noexcept { return relic_.id(); }
     std::string label() const override;
     std::string description() const override { return relic_.description(); }
-    void apply(RunSession& session) const override;
 
 private:
+    void apply(RunSession& session) const override;
+
     const RelicDefinition& relic_;
     const IRelicFactory& factory_;
 };

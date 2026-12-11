@@ -152,6 +152,32 @@ TEST_CASE("PlayCard_KillsLastEnemy_VictoryAndRelicHeal") {
     CHECK(b.observer.indexOf("Defeated:Slime") < b.observer.indexOf("BattleEnded:Victory"));
 }
 
+// UC03 + UC06: a self-damaging card that kills the player ends the battle on the player's own turn. The card's
+// later effects still run (effects resolve in order), then the end check turns it into a Defeat.
+TEST_CASE("PlayCard_SelfDamageKillsPlayer_DefeatOnOwnTurn") {
+    Battle b(5);
+    b.addCards(10, [] {
+        return std::make_unique<Card>("offering", "Offering", CardType::Skill, Rarity::Rare, Targeting::Self,
+                                      CardVersion(0, true, "Lose 6 HP, gain 2 energy",
+                                                  effects(std::make_unique<LoseHpEffect>(6, EffectTarget::Self),
+                                                          std::make_unique<GainEnergyEffect>(2))),
+                                      std::nullopt);
+    });
+    b.enemies.push_back(slime());
+    CombatEngine& engine = b.start();
+
+    CHECK(engine.execute(PlayCardCommand(0)) == CommandResult::Ok);
+
+    CHECK_FALSE(engine.player().isAlive());
+    CHECK(engine.player().currentEnergy() == 5);  // the effect after the lethal one still ran
+    CHECK(engine.phase() == BattlePhase::Defeat);
+    CHECK(engine.outcome() == std::optional<BattleOutcome>(BattleOutcome::Defeat));
+    CHECK(b.observer.indexOf("Hp:Hero:5->0") < b.observer.indexOf("BattleEnded:Defeat"));
+    CHECK_FALSE(b.observer.has("TurnStarted:Enemy:1"));  // the enemies never act
+    CHECK(engine.enemy(0).currentHp() == 30);
+    CHECK(engine.execute(PlayCardCommand(0)) == CommandResult::BattleOver);
+}
+
 TEST_CASE("PlayCard_DuringEnemyOrOver_Rejected") {
     Battle b;
     b.addCards(10, strike);

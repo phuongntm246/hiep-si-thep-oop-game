@@ -15,13 +15,13 @@ namespace game::ui {
 
 class ResourceCache;
 
-// Spec "BattleHUDView": the raylib half of the battle Observer. game_app's BattleEventFeed is the
-// ICombatObserver attached to the engine; this view reads its VisualEventQueue to animate (shake, floating
+// Drawing half of the spec's BattleHUDView (SRP: rendering only). app::BattleHUDView is the ICombatObserver
+// attached to the engine; this renderer reads its VisualEventQueue to animate (shake, floating
 // numbers, banners, sfx) and reads the engine's const queries for HP/Block/Energy/statuses/intents/piles.
 // It never decides a rule: playability is engine.canPlay(i), intent damage is engine.previewIntentDamage(i).
-class BattleHUDView final {
+class BattleHUDRenderer final {
 public:
-    BattleHUDView(const app::BattleController& battle, const ResourceCache& res) noexcept
+    BattleHUDRenderer(const app::BattleController& battle, const ResourceCache& res) noexcept
         : battle_(battle), res_(res) {}
 
     void setPointer(app::Vec2 mouse) noexcept { mouse_ = mouse; }

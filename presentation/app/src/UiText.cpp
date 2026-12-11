@@ -1,5 +1,7 @@
 #include "game/app/UiText.h"
 
+#include <cmath>
+
 namespace game::app::text {
 
 std::string of(core::CommandResult result) {
@@ -91,6 +93,20 @@ std::string of(core::CardType type) {
         case core::CardType::Power: return "Năng lực";
     }
     return {};
+}
+
+}  // namespace game::app::text
+
+namespace game::app::text {
+
+namespace {
+std::string percent(double fraction) { return std::to_string(static_cast<long>(std::lround(fraction * 100.0))) + "%"; }
+}  // namespace
+
+std::string weakTip(double multiplier) { return "Yếu: gây ít hơn " + percent(1.0 - multiplier) + " sát thương"; }
+
+std::string vulnerableTip(double multiplier) {
+    return "Dễ tổn thương: nhận thêm " + percent(multiplier - 1.0) + " sát thương";
 }
 
 }  // namespace game::app::text

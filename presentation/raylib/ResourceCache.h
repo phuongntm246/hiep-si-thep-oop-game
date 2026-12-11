@@ -24,7 +24,6 @@ public:
     const Font& font(FontRole role) const;
     float fontSize(FontRole role) const;  // the baked pixel size (text is drawn 1:1, never scaled)
     void play(Sfx effect) const;
-    void setMasterVolume(float volume01) const;
 
 private:
     std::map<FontRole, FontResource> fonts_;

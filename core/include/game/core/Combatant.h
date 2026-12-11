@@ -25,6 +25,8 @@ public:
     bool isAlive() const noexcept { return currentHp_ > 0; }
     int strength() const;  // Strength stacks, 0 if none
 
+    // Public per spec §7.1 (Combatant: TakeDamage/AddBlock). In battle, effects must go through ICombatContext instead, so
+    // the Observer events fire and kills are counted in one place.
     DamageResult takeDamage(int amount);  // Block first, then HP; amount < 0 counts as 0
     int loseHp(int amount);               // ignores Block; returns HP actually lost
     int heal(int amount);                 // capped at maxHp; returns amount healed; no-op if dead

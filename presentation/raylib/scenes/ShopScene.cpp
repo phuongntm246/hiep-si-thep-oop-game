@@ -7,6 +7,7 @@
 #include <game/core/Player.h>
 #include <game/core/run/RunSession.h>
 
+#include <array>
 #include <string>
 
 namespace game::ui {
@@ -26,29 +27,19 @@ app::Rect tileRect(std::size_t index) {
     return app::Rect{left + col * (kTileWidth + kGap), 130.0f + row * (kTileHeight + kGap), kTileWidth, kTileHeight};
 }
 
-const char* kindLabel(core::ItemKind kind) {
-    switch (kind) {
-        case core::ItemKind::Card:
-            return "Thẻ bài";
-        case core::ItemKind::Potion:
-            return app::text::kPotions;
-        case core::ItemKind::Relic:
-            return app::text::kRelic;
-    }
-    return "";
-}
+struct KindStyle {
+    const char* label;
+    Color color;
+};
 
-Color kindColor(core::ItemKind kind) {
-    switch (kind) {
-        case core::ItemKind::Card:
-            return Color{200, 90, 80, 255};
-        case core::ItemKind::Potion:
-            return theme::good;
-        case core::ItemKind::Relic:
-            return theme::accent;
-    }
-    return theme::text;
-}
+// Pure presentation table keyed by the offer's display category; what an offer does lives in the offer itself.
+constexpr std::array<KindStyle, 3> kKindStyles{{
+    {"Thẻ bài", Color{200, 90, 80, 255}},  // ItemKind::Card
+    {app::text::kPotions, theme::good},    // ItemKind::Potion
+    {app::text::kRelic, theme::accent},    // ItemKind::Relic
+}};
+
+const KindStyle& styleOf(core::ItemKind kind) { return kKindStyles.at(static_cast<std::size_t>(kind)); }
 
 }  // namespace
 
@@ -64,16 +55,17 @@ ShopScene::ShopScene(app::SceneNavigator& nav, const SceneContext& ctx)
 
 void ShopScene::refreshTiles() {
     tiles_.clear();
-    const auto& offers = controller_.offers();
-    for (std::size_t i = 0; i < offers.size(); ++i) {
-        OfferTile::Content content{kindLabel(offers[i].kind()), controller_.offerName(i),
-                                   controller_.offerDescription(i), offers[i].price(), offers[i].isSold(),
-                                   kindColor(offers[i].kind())};
+    const std::size_t offerCount = controller_.offerCount();
+    for (std::size_t i = 0; i < offerCount; ++i) {
+        const core::ShopOffer& offer = controller_.offer(i);
+        const KindStyle& style = styleOf(offer.kind());
+        OfferTile::Content content{style.label, offer.name(), offer.description(), offer.price(), offer.isSold(),
+                                   style.color};
         tiles_.emplace_back(std::move(content), tileRect(i));
     }
     OfferTile::Content removal{app::text::kRemoveCard, "Loại bỏ 1 thẻ khỏi bộ bài", "Chỉ dùng được một lần mỗi cửa hàng.",
                                controller_.removalPrice(), !controller_.removalAvailable(), theme::bad};
-    tiles_.emplace_back(std::move(removal), tileRect(offers.size()));
+    tiles_.emplace_back(std::move(removal), tileRect(offerCount));
 }
 
 void ShopScene::refreshDeck() {
@@ -120,7 +112,7 @@ void ShopScene::handleInput(const app::InputSnapshot& input) {
         controller_.leave();
         return;
     }
-    const std::size_t offerCount = controller_.offers().size();
+    const std::size_t offerCount = controller_.offerCount();
     for (std::size_t i = 0; i < tiles_.size(); ++i) {
         if (!tiles_[i].handle(input)) {
             continue;

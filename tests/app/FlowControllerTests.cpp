@@ -1,3 +1,5 @@
+#include <optional>
+#include <string>
 #include <vector>
 
 #include "app/AppTestSupport.h"
@@ -91,7 +93,7 @@ TEST_CASE("MainMenuController new run starts at stage 1 with 80/80 HP, 99 gold, 
     CHECK(countId(s, "defend") == 4);
     CHECK(countId(s, "bash") == 1);
     CHECK(s.stageCount() == 10);
-    CHECK(f.saves.probe() == infra::SaveStatus::Valid);  // auto-saved right after the new run
+    CHECK(f.saves.probe().status == infra::SaveStatus::Valid);  // auto-saved right after the new run
     CHECK(f.nav.calls == std::vector<Call>{{"replace", SceneId::Map}});
 }
 
@@ -164,7 +166,7 @@ TEST_CASE("StageFlow completing stage 10 erases save and goes to Result") {
     flow.completeStage();
 
     CHECK(f.run.session().status() == core::RunStatus::Won);
-    CHECK(f.saves.probe() == infra::SaveStatus::Missing);
+    CHECK(f.saves.probe().status == infra::SaveStatus::Missing);
     CHECK(f.nav.calls == std::vector<Call>{{"replace", SceneId::Result}});
 }
 
@@ -173,9 +175,42 @@ TEST_CASE("PauseController quit to menu keeps the last auto-save") {
     f.startAt({});
     app::PauseController pause(f.app, f.run, f.nav);
     pause.quitToMenu();
-    CHECK_FALSE(f.run.has());
-    CHECK(f.saves.probe() == infra::SaveStatus::Valid);
+    CHECK(f.saves.probe().status == infra::SaveStatus::Valid);
     CHECK(f.nav.calls == std::vector<Call>{{"resetTo", SceneId::MainMenu}});
+    // The game loop draws the scene under Pause before applying resetTo: the run must still be there.
+    REQUIRE(f.run.has());
+    CHECK_NOTHROW(f.run.session().currentStage());
+    app::MainMenuController menu(f.app, f.run, f.nav);  // built by resetTo once every scene is gone
+    CHECK_FALSE(f.run.has());
+}
+
+TEST_CASE("StageFlow keeps playing and reports a notice when save.json cannot be written") {
+    AppFixture f;
+    writeFile(f.dir / "blocker", "a file, so blocker/save.json can never be created");
+    const infra::SaveManager broken(f.dir / "blocker" / "save.json", services().content());
+    app::StageFlow flow(f.run, broken, f.nav);
+
+    CHECK_NOTHROW(flow.startRun(services().runs().newRun(777)));
+    CHECK(f.nav.calls == std::vector<Call>{{"replace", SceneId::Map}});
+    CHECK(f.run.takeSaveFailure() == std::optional<std::string>(app::text::kSaveFailed));
+    CHECK_FALSE(f.run.takeSaveFailure());  // shown once
+
+    f.run.session().recordVictory(1);
+    CHECK_NOTHROW(flow.completeStage());
+    CHECK(f.run.session().currentStage() == 2);  // progress kept in memory
+    CHECK(f.nav.calls.back() == Call{"replace", SceneId::Map});
+    app::MapController map(f.run, f.nav);
+    CHECK(map.takeSaveFailure() == std::optional<std::string>(app::text::kSaveFailed));
+}
+
+TEST_CASE("MainMenuController shows a save failure left by the last run") {
+    AppFixture f;
+    f.startAt({});
+    f.run.reportSaveFailure(app::text::kSaveFailed);
+    app::MainMenuController menu(f.app, f.run, f.nav);
+    menu.refresh();
+    CHECK(menu.notice() == app::text::kSaveFailed);
+    CHECK(menu.canContinue());
 }
 
 // ---------------- Reward / Result (UC06) ----------------
@@ -197,8 +232,7 @@ TEST_CASE("RewardController skip keeps deck size, adds gold, completes stage") {
     CHECK(reward.cardChoices().size() == reward.reward().cardChoices().size());
     const int gold = f.run.session().gold() + reward.reward().gold();
     reward.chooseCard(0);
-    reward.skipCard();
-    reward.confirm();
+    reward.skipCard();  // UC06 alt: completes the stage by itself
     CHECK(f.run.session().player().deckSize() == 10);
     CHECK(f.run.session().gold() == gold);
     CHECK(f.run.session().currentStage() == 2);
@@ -243,8 +277,8 @@ TEST_CASE("RewardController defeat shows summary and back to menu drops the run"
     CHECK(result.summary().floorsCleared() == 3);
     CHECK(result.summary().deckTitles().size() == 10);
     result.backToMenu();
-    CHECK_FALSE(f.run.has());
     CHECK(f.nav.calls == std::vector<Call>{{"resetTo", SceneId::MainMenu}});
+    CHECK(f.run.has());  // dropped by the menu, after the Result scene is destroyed
 }
 
 // ---------------- Rest site (UC07) ----------------
@@ -307,16 +341,16 @@ TEST_CASE("ShopController NotEnoughGold leaves gold and deck unchanged and messa
     setup.gold = 0;
     f.startAt(setup);
     app::ShopController shop(f.app, f.run, f.nav);
-    REQUIRE_FALSE(shop.offers().empty());
-    CHECK_FALSE(shop.offerName(0).empty());
+    REQUIRE(shop.offerCount() > 0);
+    CHECK_FALSE(shop.offer(0).name().empty());
     std::size_t paid = 0;
-    while (paid < shop.offers().size() && shop.offers()[paid].price() == 0) ++paid;
-    REQUIRE(paid < shop.offers().size());
+    while (paid < shop.offerCount() && shop.offer(paid).price() == 0) ++paid;
+    REQUIRE(paid < shop.offerCount());
     CHECK(shop.buy(paid) == core::ShopResult::NotEnoughGold);
     CHECK(shop.message() == "Không đủ Vàng");
     CHECK(shop.gold() == 0);
     CHECK(f.run.session().player().deckSize() == 10);
-    CHECK_FALSE(shop.offers()[paid].isSold());
+    CHECK_FALSE(shop.offer(paid).isSold());
 }
 
 TEST_CASE("ShopController buy and leave saves the next stage") {
@@ -327,10 +361,10 @@ TEST_CASE("ShopController buy and leave saves the next stage") {
     f.startAt(setup);
     app::ShopController shop(f.app, f.run, f.nav);
     std::size_t card = 0;
-    while (shop.offers()[card].kind() != core::ItemKind::Card) ++card;
+    while (shop.offer(card).kind() != core::ItemKind::Card) ++card;
     CHECK(shop.buy(card) == core::ShopResult::Ok);
     CHECK(shop.message().empty());
-    CHECK(shop.gold() == 999 - shop.offers()[card].price());
+    CHECK(shop.gold() == 999 - shop.offer(card).price());
     shop.leave();
     CHECK(f.nav.calls == std::vector<Call>{{"replace", SceneId::Map}});
     const auto reloaded = f.saves.load(services().runs());
@@ -375,4 +409,10 @@ TEST_CASE("SettingsController clamps volume to [0,1] and round-trips settings.js
     const infra::GameSettings loaded = f.store.load();
     CHECK(loaded.masterVolume() == doctest::Approx(0.25f));
     CHECK(loaded.animationSpeed() == doctest::Approx(2.0f));
+}
+
+TEST_CASE("UiText status tooltips state the data-driven multipliers") {
+    CHECK(app::text::weakTip(0.75) == "Yếu: gây ít hơn 25% sát thương");
+    CHECK(app::text::vulnerableTip(1.5) == "Dễ tổn thương: nhận thêm 50% sát thương");
+    CHECK(app::text::weakTip(0.6) == "Yếu: gây ít hơn 40% sát thương");
 }

@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <string>
-#include <vector>
 
 #include "game/app/ActiveRun.h"
 #include "game/app/AppServices.h"
@@ -17,9 +16,8 @@ class ShopController final {
 public:
     ShopController(AppServices& services, ActiveRun& run, SceneNavigator& nav);
 
-    const std::vector<core::ShopOffer>& offers() const noexcept { return shop_.offers(); }
-    std::string offerName(std::size_t index) const;         // card title / potion / relic name
-    std::string offerDescription(std::size_t index) const;
+    std::size_t offerCount() const noexcept { return shop_.offerCount(); }
+    const core::ShopOffer& offer(std::size_t index) const { return shop_.offer(index); }  // name/description included
     int removalPrice() const noexcept { return shop_.removalPrice(); }
     bool removalAvailable() const noexcept { return shop_.removalAvailable(); }
     int gold() const { return run_.session().gold(); }
@@ -34,7 +32,6 @@ public:
 private:
     void report(core::ShopResult result);
 
-    AppServices& services_;
     ActiveRun& run_;
     SceneNavigator& nav_;
     StageFlow flow_;

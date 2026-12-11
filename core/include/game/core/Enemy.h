@@ -18,9 +18,8 @@ public:
     Enemy(std::string id, std::string name, int maxHp, std::unique_ptr<IEnemyAI> ai);  // ai != nullptr
 
     const std::string& id() const noexcept { return id_; }
-    const Intent& nextIntent() const noexcept { return intent_; }
+    const Intent& nextIntent() const noexcept;  // the AI's planned move; Unknown before the first decision
     void decideNextMove();
-    void replan(const EnemyMove& move);    // phase change replaces the planned move
     void executeMove(ICombatContext& ctx);  // a defeated enemy takes no action
 
 protected:
@@ -29,7 +28,6 @@ protected:
 private:
     std::string id_;
     std::unique_ptr<IEnemyAI> ai_;  // composition: the AI is stateful and belongs to this enemy
-    Intent intent_;
 };
 
 }  // namespace game::core

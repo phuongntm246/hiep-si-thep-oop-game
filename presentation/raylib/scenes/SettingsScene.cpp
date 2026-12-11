@@ -31,6 +31,7 @@ std::string speedLabel(float speed) {
 
 SettingsScene::SettingsScene(app::SceneNavigator& nav, const SceneContext& ctx)
     : UiScene(nav, ctx.res),
+      audio_(ctx.audio),
       controller_(ctx.services.settings, ctx.services.settingsStore, nav),
       volume_(app::text::kVolume, app::Rect{kPanelX + 60.0f, 250.0f, kPanelWidth - 200.0f, 14.0f}, 0.0f, 1.0f, 0.05f,
               ctx.services.settings.masterVolume()),
@@ -55,7 +56,7 @@ void SettingsScene::handleInput(const app::InputSnapshot& input) {
     const bool wasDragging = volume_.dragging();
     if (volume_.handle(input)) {
         controller_.setVolume(volume_.value());
-        res().setMasterVolume(controller_.current().masterVolume());
+        audio_.setMasterVolume(controller_.current().masterVolume());
         saved_ = false;
     }
     if (wasDragging && !volume_.dragging()) {

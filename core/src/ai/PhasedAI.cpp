@@ -19,14 +19,14 @@ PhasedAI::PhasedAI(std::unique_ptr<IEnemyAI> phase1, std::unique_ptr<IEnemyAI> p
     detail::requireNoNulls(onEnterEffects_, "PhasedAI onEnterEffects");
 }
 
-const EnemyMove& PhasedAI::decideNextMove(const Enemy& self) { return current().decideNextMove(self); }
+void PhasedAI::decideNextMove(const Enemy& self) { current().decideNextMove(self); }
 
 void PhasedAI::executeMove(Enemy& self, ICombatContext& ctx) {
     if (phase_ == 1 && self.isAlive() && self.currentHp() <= thresholdHp_) {
         phase_ = 2;
         for (const auto& effect : onEnterEffects_) effect->execute(self, nullptr, ctx);
-        self.replan(phase2_->decideNextMove(self));
-        ctx.reportPhaseChange(self, phase_);
+        phase2_->decideNextMove(self);       // replaces the planned move; the shown intent follows automatically
+        ctx.reportPhaseChange(self, phase_);  // observers read the new intent from here on
     }
     current().executeMove(self, ctx);
 }

@@ -10,17 +10,14 @@ SequenceAI::SequenceAI(std::vector<EnemyMove> opening, std::vector<EnemyMove> lo
     if (loop_.empty()) throw std::invalid_argument("SequenceAI: loop must not be empty");
 }
 
-const EnemyMove& SequenceAI::decideNextMove(const Enemy& /*self*/) {
+void SequenceAI::decideNextMove(const Enemy& /*self*/) {
     planned_ = step_ < opening_.size() ? &opening_[step_] : &loop_[(step_ - opening_.size()) % loop_.size()];
     ++step_;
-    return *planned_;
 }
 
 void SequenceAI::executeMove(Enemy& self, ICombatContext& ctx) {
     if (!planned_) throw std::logic_error("SequenceAI::executeMove before decideNextMove");
-    const EnemyMove* move = planned_;
-    planned_ = nullptr;
-    move->execute(self, ctx);
+    planned_->execute(self, ctx);
 }
 
 }  // namespace game::core

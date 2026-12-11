@@ -28,7 +28,9 @@ CombatReward RewardService::generate(const RunSession& session, IRandom& rng) co
         detail::pickCards(catalog_, rule.cardCount(), rule.guaranteedRare(), rule.weights(), rng);
     std::optional<std::string> relic;
     if (rule.relic()) {
-        std::vector<const RelicDefinition*> pool = detail::unownedRelics(catalog_, session.player());
+        std::vector<const RelicDefinition*> pool;  // only the configured tiers: starter relics stay treasure-only
+        for (const RelicDefinition* candidate : detail::unownedRelics(catalog_, session.player()))
+            if (rule.dropsRelicTier(candidate->tier())) pool.push_back(candidate);
         if (!pool.empty()) relic = detail::takeRandom(pool, rng)->id();
     }
     return CombatReward(node.stageIndex(), gold, std::move(cards), std::move(relic));

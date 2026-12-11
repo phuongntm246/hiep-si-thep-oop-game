@@ -173,7 +173,7 @@ TEST_CASE("FullRun_GreedyBotWinsWithSeed_1") {
     CHECK(summary.score() ==
           10 * score.perFloor() + 7 * score.perEnemy() + 1 * score.perElite() + score.bossBonus());
     CHECK(summary.deckTitles().size() == atMap.back().deck.size());  // the boss gives no card
-    CHECK(game.saves().probe() == infra::SaveStatus::Missing);
+    CHECK(game.saves().probe().status == infra::SaveStatus::Missing);
     CHECK_FALSE(game.run().has());
 }
 
@@ -222,7 +222,7 @@ TEST_CASE("FullRun_DefeatErasesSaveAndShowsSummary") {
     sim::PassiveBot bot(services().content());
     sim::HeadlessGame game(services(), dataDir(), dir.path(), kWinningSeed, bot, kFrame);
     std::vector<infra::SaveStatus> saveWhen;  // save.json status as each scene is requested
-    game.nav().listener = [&](const sim::NavCall&) { saveWhen.push_back(game.saves().probe()); };
+    game.nav().listener = [&](const sim::NavCall&) { saveWhen.push_back(game.saves().probe().status); };
 
     REQUIRE(game.playRun());
     const sim::RunLog& log = game.log();
@@ -243,7 +243,7 @@ TEST_CASE("FullRun_DefeatErasesSaveAndShowsSummary") {
     CHECK(summary.score() == 0);
     CHECK(summary.deckTitles().size() == 10);
     CHECK_FALSE(game.run().has());
-    CHECK(game.saves().probe() == infra::SaveStatus::Missing);  // Continue stays disabled
+    CHECK(game.saves().probe().status == infra::SaveStatus::Missing);  // Continue stays disabled
 }
 
 namespace {
@@ -288,18 +288,18 @@ private:
     // False once neither is possible.
     bool buyCheapestAffordable(app::ShopController& shop) {
         std::optional<std::size_t> cheapest;
-        for (std::size_t i = 0; i < shop.offers().size(); ++i) {
-            const core::ShopOffer& offer = shop.offers()[i];
+        for (std::size_t i = 0; i < shop.offerCount(); ++i) {
+            const core::ShopOffer& offer = shop.offer(i);
             if (offer.isSold() || tried_.count(i) != 0) continue;
             if (offer.price() > shop.gold()) {
                 const RunState before = capture(shop.session());
                 CHECK(shop.buy(i) == core::ShopResult::NotEnoughGold);
-                CHECK_FALSE(shop.offers()[i].isSold());
+                CHECK_FALSE(shop.offer(i).isSold());
                 checkUnchanged(shop, before);
                 probed = true;
                 return false;
             }
-            if (!cheapest || offer.price() < shop.offers()[*cheapest].price()) cheapest = i;
+            if (!cheapest || offer.price() < shop.offer(*cheapest).price()) cheapest = i;
         }
         if (!cheapest) return false;
         tried_.insert(*cheapest);  // a full potion belt refuses it; never retry

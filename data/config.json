@@ -19,13 +19,13 @@
   "rewards": {
     "NormalCombat": {"gold": {"min": 10, "max": 20},
                      "cards": {"count": 3, "weights": {"common": 60, "uncommon": 35, "rare": 5}, "guaranteedRare": 0},
-                     "relic": false},
+                     "relicTiers": []},
     "EliteCombat": {"gold": {"min": 25, "max": 35},
                     "cards": {"count": 3, "weights": {"common": 0, "uncommon": 60, "rare": 40}, "guaranteedRare": 1},
-                    "relic": true},
+                    "relicTiers": ["common", "uncommon"]},
     "Boss": {"gold": {"min": 100, "max": 100},
              "cards": {"count": 0, "weights": {"common": 0, "uncommon": 0, "rare": 0}, "guaranteedRare": 0},
-             "relic": false}
+             "relicTiers": []}
   },
   "shop": {
     "cardPrices": {"common": 50, "uncommon": 75, "rare": 150},

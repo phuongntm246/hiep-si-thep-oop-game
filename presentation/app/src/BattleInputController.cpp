@@ -90,11 +90,20 @@ void BattleInputController::handleSelected(const InputSnapshot& input) {
     }
     const std::size_t index = *card_;
     const bool needsTarget = engine_.deck().cardAt(core::Pile::Hand, index).requiresTarget();
-    if (input.leftPressed) {
+    if (input.leftPressed && needsTarget) {
         const auto target = livingEnemyAt(input.mouse);
-        if (needsTarget && !target) return;  // keep the selection until a valid click
+        if (!target) return;  // keep the selection until a valid click
         reset();
-        playCard(index, needsTarget ? target : std::nullopt);
+        playCard(index, target);
+    } else if (input.leftPressed) {
+        reset();
+        // Same play zone as a drag release; any other click (End Turn, a hand card, a potion) does its own job.
+        if (input.mouse.y < layout_.playLineY() && !layout_.endTurnButton().contains(input.mouse) &&
+            !potionSlotAt(input.mouse)) {
+            playCard(index, std::nullopt);
+        } else {
+            handleIdle(input);
+        }
     } else if (input.enterPressed && !needsTarget) {
         reset();
         playCard(index, std::nullopt);

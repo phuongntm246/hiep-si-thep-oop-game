@@ -10,9 +10,13 @@ Enemy::Enemy(std::string id, std::string name, int maxHp, std::unique_ptr<IEnemy
     if (!ai_) throw std::invalid_argument("Enemy: null AI");
 }
 
-void Enemy::decideNextMove() { intent_ = ai_->decideNextMove(*this).intent(); }
+const Intent& Enemy::nextIntent() const noexcept {
+    static const Intent none;
+    const EnemyMove* move = ai_->plannedMove();
+    return move ? move->intent() : none;
+}
 
-void Enemy::replan(const EnemyMove& move) { intent_ = move.intent(); }
+void Enemy::decideNextMove() { ai_->decideNextMove(*this); }
 
 void Enemy::executeMove(ICombatContext& ctx) {
     if (!isAlive()) return;

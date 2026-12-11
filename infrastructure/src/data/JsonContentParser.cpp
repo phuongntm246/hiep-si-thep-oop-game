@@ -325,11 +325,19 @@ private:
     static core::RewardRule rewardRule(const JsonValue& node) {
         const JsonValue gold = node.at("gold");
         const JsonValue cards = node.at("cards");
+        std::set<core::RelicTier> tiers = relicTiers(node.at("relicTiers"));
         return build(node, [&] {
             return core::RewardRule(build(gold, [&] { return core::GoldRange(gold.at("min").integer(), gold.at("max").integer()); }),
                                     cards.at("count").integer(), weights(cards.at("weights")),
-                                    cards.at("guaranteedRare").integer(), node.at("relic").boolean());
+                                    cards.at("guaranteedRare").integer(), std::move(tiers));
         });
+    }
+
+    static std::set<core::RelicTier> relicTiers(const JsonValue& array) {
+        std::set<core::RelicTier> tiers;
+        for (const JsonValue& item : array.items())
+            if (!tiers.insert(item.enumeration(kRelicTiers)).second) item.fail("duplicate relic tier");
+        return tiers;
     }
 
     template <class E>

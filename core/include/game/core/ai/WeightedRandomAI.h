@@ -14,7 +14,8 @@ namespace game::core {
 class WeightedRandomAI final : public IEnemyAI {
 public:
     WeightedRandomAI(std::vector<EnemyMove> moves, std::vector<int> weights, int maxConsecutive, IRandom& rng);
-    const EnemyMove& decideNextMove(const Enemy& self) override;
+    void decideNextMove(const Enemy& self) override;
+    const EnemyMove* plannedMove() const noexcept override { return planned_; }
     void executeMove(Enemy& self, ICombatContext& ctx) override;
 
 private:
@@ -26,7 +27,7 @@ private:
     IRandom& rng_;  // association: must outlive the enemy
     std::optional<std::size_t> last_;
     int streak_ = 0;
-    const EnemyMove* planned_ = nullptr;
+    const EnemyMove* planned_ = nullptr;  // points into moves_; kept after running (still the shown intent)
 };
 
 }  // namespace game::core

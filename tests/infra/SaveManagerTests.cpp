@@ -24,8 +24,9 @@ void checkCorrupt(const std::string& fixture, const std::string& expectedInError
     CAPTURE(fixture);
     SaveSlot slot(fixture);
     const std::string before = readFile(slot.dir / "save.json");
-    CHECK(slot.manager.probe() == SaveStatus::Corrupt);
-    CHECK(slot.manager.lastError().find(expectedInError) != std::string::npos);
+    const SaveProbe probe = slot.manager.probe();
+    CHECK(probe.status == SaveStatus::Corrupt);
+    CHECK(probe.reason.find(expectedInError) != std::string::npos);
     CHECK_FALSE(slot.manager.load(services().runs()).has_value());
     CHECK(readFile(slot.dir / "save.json") == before);  // a corrupt file is never modified
 }
@@ -47,7 +48,7 @@ TEST_CASE("Save_RoundTripRestoresEverything") {
 
     SaveSlot slot;
     slot.manager.save(original.session());
-    CHECK(slot.manager.probe() == SaveStatus::Valid);
+    CHECK(slot.manager.probe().status == SaveStatus::Valid);
     std::optional<RunBundle> loaded = slot.manager.load(services().runs());
     REQUIRE(loaded.has_value());
     const RunSession& session = loaded->session();
@@ -75,7 +76,7 @@ TEST_CASE("Save_NewRunAutosaveThenContinueAfterProgress") {
     SaveSlot slot;
     infra::RunBundle run = services().runs().newRun(5);
     slot.manager.save(run.session());  // UC01: autosave right after "Chơi mới"
-    CHECK(slot.manager.probe() == SaveStatus::Valid);
+    CHECK(slot.manager.probe().status == SaveStatus::Valid);
 
     run.session().recordVictory(1);
     run.session().player().addGold(15);
@@ -91,7 +92,7 @@ TEST_CASE("Save_NewRunAutosaveThenContinueAfterProgress") {
 
 TEST_CASE("Load_ValidFixture") {
     SaveSlot slot("valid_stage4.json");
-    REQUIRE(slot.manager.probe() == SaveStatus::Valid);
+    REQUIRE(slot.manager.probe().status == SaveStatus::Valid);
     const std::optional<RunBundle> loaded = slot.manager.load(services().runs());
     REQUIRE(loaded.has_value());
     CHECK(loaded->session().currentStage() == 4);
@@ -105,9 +106,10 @@ TEST_CASE("Load_ValidFixture") {
 
 TEST_CASE("Load_MissingFile_NotFound") {
     SaveSlot slot;
-    CHECK(slot.manager.probe() == SaveStatus::Missing);
+    const SaveProbe probe = slot.manager.probe();
+    CHECK(probe.status == SaveStatus::Missing);
+    CHECK_FALSE(probe.reason.empty());
     CHECK_FALSE(slot.manager.load(services().runs()).has_value());
-    CHECK_FALSE(slot.manager.lastError().empty());
 }
 
 TEST_CASE("Load_InvalidJson_Corrupt") { checkCorrupt("not_json.json", "invalid JSON"); }
@@ -122,10 +124,10 @@ TEST_CASE("Load_NegativeGold_Corrupt") { checkCorrupt("negative_gold.json", "gol
 TEST_CASE("HasValidSave_FalseForCorrupt") {
     SaveSlot slot;
     writeFile(slot.dir / "save.json", "");
-    CHECK(slot.manager.probe() == SaveStatus::Corrupt);
+    CHECK(slot.manager.probe().status == SaveStatus::Corrupt);
     writeFile(slot.dir / "save.json", "[]");
-    CHECK(slot.manager.probe() == SaveStatus::Corrupt);
-    CHECK(slot.manager.probe() != SaveStatus::Valid);
+    CHECK(slot.manager.probe().status == SaveStatus::Corrupt);
+    CHECK(slot.manager.probe().status != SaveStatus::Valid);
 }
 
 TEST_CASE("Save_OverwritesExistingAtomically") {
@@ -152,7 +154,7 @@ TEST_CASE("Erase_RemovesSaveAndIsIdempotent") {
     REQUIRE(std::filesystem::exists(slot.dir / "save.json"));
     slot.manager.erase();
     CHECK_FALSE(std::filesystem::exists(slot.dir / "save.json"));
-    CHECK(slot.manager.probe() == SaveStatus::Missing);
+    CHECK(slot.manager.probe().status == SaveStatus::Missing);
     CHECK_NOTHROW(slot.manager.erase());
 }
 

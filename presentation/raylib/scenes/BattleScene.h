@@ -1,6 +1,6 @@
 #pragma once
 
-#include "scenes/BattleHUDView.h"
+#include "scenes/BattleHUDRenderer.h"
 #include "scenes/UiScene.h"
 #include "widgets/Toast.h"
 
@@ -21,7 +21,7 @@ public:
 
 private:
     app::BattleController controller_;  // composition: the battle lives with the scene
-    BattleHUDView hud_;                 // declared after controller_ -> destroyed first
+    BattleHUDRenderer hud_;                 // declared after controller_ -> destroyed first
     Toast toast_;
 };
 

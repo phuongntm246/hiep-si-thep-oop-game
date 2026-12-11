@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -74,27 +75,30 @@ private:
     int rare_;
 };
 
-// What winning one kind of combat node pays (UC06).
-// Invariants: 0 <= guaranteedRare <= cardCount; weights.total() > 0 when cardCount > guaranteedRare.
+// What winning one kind of combat node pays (UC06). A relic drops only if relicTiers is non-empty, and only
+// of those tiers (config keeps starter relics treasure-only). Invariants: 0 <= guaranteedRare <= cardCount;
+// weights.total() > 0 when cardCount > guaranteedRare.
 class RewardRule final {
 public:
-    RewardRule(GoldRange gold, int cardCount, RarityWeights weights, int guaranteedRare, bool relic);
+    RewardRule(GoldRange gold, int cardCount, RarityWeights weights, int guaranteedRare, std::set<RelicTier> relicTiers);
 
     const GoldRange& gold() const noexcept { return gold_; }
     int cardCount() const noexcept { return cardCount_; }
     const RarityWeights& weights() const noexcept { return weights_; }
     int guaranteedRare() const noexcept { return guaranteedRare_; }
-    bool relic() const noexcept { return relic_; }
+    bool relic() const noexcept { return !relicTiers_.empty(); }
+    bool dropsRelicTier(RelicTier tier) const { return relicTiers_.count(tier) != 0; }
 
 private:
     GoldRange gold_;
     int cardCount_;
     RarityWeights weights_;
     int guaranteedRare_;
-    bool relic_;
+    std::set<RelicTier> relicTiers_;
 };
 
-// Prices and limits of the shop (UC08). Invariants: prices >= 0, minDeckSize >= 1.
+// Prices and limits of the shop (UC08). Invariants: prices >= 0, minDeckSize >= 1, cardWeights.total() > 0,
+// and Common/Uncommon/Rare cards all priced (a slot whose rolled rarity is sold out falls back to another one).
 class ShopRules final {
 public:
     ShopRules(std::map<Rarity, int> cardPrices, std::map<Rarity, int> potionPrices, std::map<RelicTier, int> relicPrices,

@@ -79,30 +79,32 @@ Json toJson(const core::RunSnapshot& snapshot) {
 
 }  // namespace
 
-std::optional<core::RunSnapshot> SaveManager::readSnapshot() const {
+std::optional<core::RunSnapshot> SaveManager::read(std::string& reason) const {
     const std::optional<std::string> text = io::readTextFile(file_);
     if (!text) {
-        lastError_ = "no save file at " + file_.string();
+        reason = "no save file at " + file_.string();
         return std::nullopt;
     }
     try {
         const json::JsonDocument doc = json::JsonDocument::parse(*text, file_.filename().string());
-        std::optional<core::RunSnapshot> snapshot = parseSnapshot(doc.root(), *catalog_);
-        lastError_.clear();
-        return snapshot;
+        return parseSnapshot(doc.root(), *catalog_);
     } catch (const DataLoadError& e) {  // invalid JSON or a broken rule; the file is left untouched
-        lastError_ = e.what();
+        reason = e.what();
         return std::nullopt;
     }
 }
 
-SaveStatus SaveManager::probe() const {
+std::optional<core::RunSnapshot> SaveManager::readSnapshot() const {
+    std::string ignored;
+    return read(ignored);
+}
+
+SaveProbe SaveManager::probe() const {
     std::error_code ec;
-    if (!std::filesystem::exists(file_, ec)) {
-        lastError_ = "no save file at " + file_.string();
-        return SaveStatus::Missing;
-    }
-    return readSnapshot() ? SaveStatus::Valid : SaveStatus::Corrupt;
+    if (!std::filesystem::exists(file_, ec)) return {SaveStatus::Missing, "no save file at " + file_.string()};
+    std::string reason;
+    if (!read(reason)) return {SaveStatus::Corrupt, std::move(reason)};
+    return {SaveStatus::Valid, std::string()};
 }
 
 void SaveManager::save(const core::RunSession& session) const {

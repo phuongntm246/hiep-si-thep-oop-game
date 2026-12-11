@@ -15,11 +15,13 @@ public:
     PhasedAI(std::unique_ptr<IEnemyAI> phase1, std::unique_ptr<IEnemyAI> phase2, int thresholdHp,
              std::vector<std::unique_ptr<ICardEffect>> onEnterEffects);
     int phase() const noexcept { return phase_; }  // 1 or 2
-    const EnemyMove& decideNextMove(const Enemy& self) override;
+    void decideNextMove(const Enemy& self) override;
+    const EnemyMove* plannedMove() const noexcept override { return current().plannedMove(); }
     void executeMove(Enemy& self, ICombatContext& ctx) override;
 
 private:
     IEnemyAI& current() noexcept { return phase_ == 1 ? *phase1_ : *phase2_; }
+    const IEnemyAI& current() const noexcept { return phase_ == 1 ? *phase1_ : *phase2_; }
 
     std::unique_ptr<IEnemyAI> phase1_;  // composition
     std::unique_ptr<IEnemyAI> phase2_;  // composition

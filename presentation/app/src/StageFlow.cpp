@@ -2,11 +2,22 @@
 
 #include <utility>
 
+#include "game/app/UiText.h"
+
 namespace game::app {
+
+template <typename Write>
+void StageFlow::persist(Write&& write) {
+    try {
+        write();
+    } catch (const infra::SaveError&) {
+        run_.reportSaveFailure(text::kSaveFailed);
+    }
+}
 
 void StageFlow::startRun(infra::RunBundle bundle) {
     run_.start(std::move(bundle));
-    saves_.save(run_.session());
+    persist([this] { saves_.save(run_.session()); });
     nav_.replace(SceneId::Map);
 }
 
@@ -16,7 +27,7 @@ void StageFlow::finishBattle(const core::CombatEngine& engine) {
         session.recordVictory(engine.enemiesDefeated());
     } else {
         session.recordDefeat(engine.enemiesDefeated());
-        saves_.erase();  // a lost run cannot be continued
+        persist([this] { saves_.erase(); });  // a lost run cannot be continued
     }
     nav_.replace(SceneId::Result);
 }
@@ -25,17 +36,14 @@ void StageFlow::completeStage() {
     core::RunSession& session = run_.session();
     session.completeCurrentStage();
     if (session.isFinished()) {
-        saves_.erase();  // the run is won: nothing left to continue
+        persist([this] { saves_.erase(); });  // the run is won: nothing left to continue
         nav_.replace(SceneId::Result);
     } else {
-        saves_.save(session);
+        persist([this, &session] { saves_.save(session); });
         nav_.replace(SceneId::Map);
     }
 }
 
-void StageFlow::returnToMenu() {
-    run_.end();
-    nav_.resetTo(SceneId::MainMenu);
-}
+void StageFlow::returnToMenu() { nav_.resetTo(SceneId::MainMenu); }
 
 }  // namespace game::app

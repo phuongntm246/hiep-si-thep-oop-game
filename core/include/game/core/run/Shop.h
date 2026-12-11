@@ -1,64 +1,75 @@
 #pragma once
 
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <vector>
 
-#include "game/core/run/IItemFactories.h"
 #include "game/core/run/RunSession.h"
 
 namespace game::core {
 
+// Display category of a shelf item (label/colour in the view). Buying never branches on it.
 enum class ItemKind { Card, Potion, Relic };
-
-// One shelf item. Only the owning Shop marks it sold (it hands out const views only).
-class ShopOffer final {
-public:
-    ShopOffer(ItemKind kind, std::string id, int price);  // id non-empty, price >= 0
-
-    ItemKind kind() const noexcept { return kind_; }
-    const std::string& id() const noexcept { return id_; }
-    int price() const noexcept { return price_; }
-    bool isSold() const noexcept { return sold_; }
-
-private:
-    friend class Shop;
-    ItemKind kind_;
-    std::string id_;
-    int price_;
-    bool sold_ = false;
-};
 
 // UI maps NotEnoughGold to "Không đủ Vàng".
 enum class ShopResult { Ok, InvalidIndex, SoldOut, NotEnoughGold, PotionSlotsFull, RemovalUnavailable, RemovalUsed,
                         DeckTooSmall };
 
+// Abstract shelf item (Polymorphism, OCP): each kind knows its display data, its own purchase precondition and
+// how to grant itself, so Shop::buy has no type switch and a new kind of goods is one subclass plus one
+// ShopGenerator line. Price and sold flag are the common state; only the owning Shop checks, grants and marks
+// sold (NVI: the hooks are private, Shop is a friend), so a view holding a const offer can never bypass buy().
+class ShopOffer {
+public:
+    virtual ~ShopOffer() = default;
+    ShopOffer(const ShopOffer&) = delete;
+    ShopOffer& operator=(const ShopOffer&) = delete;
+
+    virtual ItemKind kind() const noexcept = 0;
+    virtual const std::string& id() const noexcept = 0;
+    virtual const std::string& name() const noexcept = 0;
+    virtual const std::string& description() const noexcept = 0;
+    int price() const noexcept { return price_; }
+    bool isSold() const noexcept { return sold_; }
+
+protected:
+    explicit ShopOffer(int price);  // price >= 0
+
+private:
+    friend class Shop;
+    virtual ShopResult precheck(const Player& player) const;  // extra precondition besides gold; Ok by default
+    virtual void grantTo(Player& player) const = 0;          // builds the item first: a factory error changes nothing
+
+    int price_;
+    bool sold_ = false;
+};
+
 // State of one shop visit (UC08). Encapsulation: every failed purchase leaves gold, deck and items unchanged;
-// card removal at most once. The factories are borrowed and must outlive the shop.
+// card removal at most once. Owns its offers (composition).
 class Shop final {
 public:
-    Shop(std::vector<ShopOffer> offers, int removalPrice, bool removalOffered, int minDeckSize, const ICardFactory& cards,
-         const IRelicFactory& relics, const IPotionFactory& potions);
+    Shop(std::vector<std::unique_ptr<ShopOffer>> offers, int removalPrice, bool removalOffered,
+         int minDeckSize);  // offers non-null
 
-    const std::vector<ShopOffer>& offers() const noexcept { return offers_; }
+    std::size_t offerCount() const noexcept { return offers_.size(); }
+    const ShopOffer& offer(std::size_t index) const;  // throws std::out_of_range
     int removalPrice() const noexcept { return removalPrice_; }
     bool removalAvailable() const noexcept { return removalOffered_ && !removalUsed_; }
     int minDeckSize() const noexcept { return minDeckSize_; }
 
-    // Checks InvalidIndex -> SoldOut -> PotionSlotsFull (potions) -> NotEnoughGold, then pays and grants.
+    // Checks InvalidIndex -> SoldOut -> the offer's own precheck (e.g. PotionSlotsFull) -> NotEnoughGold,
+    // then grants and pays.
     ShopResult buy(RunSession& session, std::size_t offerIndex);
     // Checks RemovalUnavailable -> RemovalUsed -> InvalidIndex -> DeckTooSmall (deck <= min) -> NotEnoughGold.
     ShopResult removeCard(RunSession& session, std::size_t deckIndex);
 
 private:
-    std::vector<ShopOffer> offers_;
+    std::vector<std::unique_ptr<ShopOffer>> offers_;
     int removalPrice_;
     bool removalOffered_;
     bool removalUsed_ = false;
     int minDeckSize_;
-    const ICardFactory* cards_;    // association (pointers keep Shop movable)
-    const IRelicFactory* relics_;
-    const IPotionFactory* potions_;
 };
 
 }  // namespace game::core

@@ -82,9 +82,16 @@ MapScene::MapScene(app::SceneNavigator& nav, const SceneContext& ctx)
       deck_(app::text::kViewDeck, app::Rect{app::kScreenWidth - 420.0f, 640.0f, 190.0f, 52.0f}),
       pause_(app::text::kPause, app::Rect{app::kScreenWidth - 214.0f, 640.0f, 190.0f, 52.0f}) {}
 
-void MapScene::onEnter() { nodes_ = controller_.nodes(); }
+void MapScene::refresh() {
+    nodes_ = controller_.nodes();
+    if (const auto failure = controller_.takeSaveFailure()) {
+        toast_.show(*failure, theme::bad);
+    }
+}
 
-void MapScene::onResume() { nodes_ = controller_.nodes(); }
+void MapScene::onEnter() { refresh(); }
+
+void MapScene::onResume() { refresh(); }
 
 Vector2 MapScene::nodeCenter(std::size_t index, std::size_t count) {
     const float span = app::kScreenWidth - 200.0f;

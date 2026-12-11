@@ -60,7 +60,8 @@ void ResultScene::handleInput(const app::InputSnapshot& input) {
             }
         }
     }
-    if (clicked(skip_, input)) {
+    const bool hasChoices = !controller_.cardChoices().empty();  // the Boss reward offers no card
+    if (hasChoices && clicked(skip_, input)) {
         controller_.skipCard();
     } else if (clicked(confirm_, input)) {
         res().play(Sfx::Buy);
@@ -93,9 +94,11 @@ void ResultScene::drawReward() const {
                            Vector2{app::kScreenWidth / 2.0f, 228.0f}, theme::accent);
     }
 
-    draw::textCentered(res(), FontRole::Heading, app::text::kChooseCard, Vector2{app::kScreenWidth / 2.0f, 300.0f},
-                       theme::text);
     const auto& choices = controller_.cardChoices();
+    if (!choices.empty()) {
+        draw::textCentered(res(), FontRole::Heading, app::text::kChooseCard,
+                           Vector2{app::kScreenWidth / 2.0f, 300.0f}, theme::text);
+    }
     for (std::size_t i = 0; i < choices.size(); ++i) {
         CardWidget card(*choices[i], choiceRect(i));
         card.setHighlighted(controller_.chosen() == i);
@@ -104,12 +107,14 @@ void ResultScene::drawReward() const {
         card.handle(hover);
         card.draw(res());
     }
-    const std::string choiceText = controller_.chosen()
-                                       ? "Đã chọn: " + choices[*controller_.chosen()]->title()
-                                       : std::string("Chưa chọn thẻ — bấm Tiếp tục sẽ bỏ qua thẻ thưởng");
-    draw::textCentered(res(), FontRole::Small, choiceText, Vector2{app::kScreenWidth / 2.0f, 600.0f},
-                       controller_.chosen() ? theme::good : theme::textDim);
-    skip_.draw(res());
+    if (!choices.empty()) {
+        const std::string choiceText = controller_.chosen()
+                                           ? "Đã chọn: " + choices[*controller_.chosen()]->title()
+                                           : std::string("Chưa chọn thẻ — bấm Tiếp tục sẽ bỏ qua thẻ thưởng");
+        draw::textCentered(res(), FontRole::Small, choiceText, Vector2{app::kScreenWidth / 2.0f, 600.0f},
+                           controller_.chosen() ? theme::good : theme::textDim);
+        skip_.draw(res());
+    }
     confirm_.draw(res());
 }
 

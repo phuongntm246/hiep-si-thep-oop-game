@@ -1,5 +1,6 @@
 #pragma once
 
+#include "AudioDevice.h"
 #include "ResourceCache.h"
 #include "widgets/Button.h"
 
@@ -14,6 +15,7 @@ struct SceneContext {
     app::AppServices& services;
     app::ActiveRun& run;
     const ResourceCache& res;
+    AudioDevice& audio;  // mutable on purpose: only SettingsScene changes the master volume
 };
 
 // Base of the raylib scenes: access to fonts/sounds plus the shared "button clicked -> click sound" helper.

@@ -22,9 +22,15 @@ Shop openShop(const RunSession& session, unsigned seed = 11) {
     return services().shops().generate(session, rng);
 }
 
+std::vector<const ShopOffer*> offersOf(const Shop& shop) {
+    std::vector<const ShopOffer*> offers;
+    for (std::size_t i = 0; i < shop.offerCount(); ++i) offers.push_back(&shop.offer(i));
+    return offers;
+}
+
 std::size_t firstOffer(const Shop& shop, ItemKind kind) {
-    for (std::size_t i = 0; i < shop.offers().size(); ++i)
-        if (shop.offers()[i].kind() == kind) return i;
+    for (std::size_t i = 0; i < shop.offerCount(); ++i)
+        if (shop.offer(i).kind() == kind) return i;
     FAIL("no offer of the requested kind");
     return 0;
 }
@@ -37,10 +43,10 @@ TEST_CASE("Shop_StockCountsMatchStage7") {
         const Shop shop = openShop(run.session(), seed);
         std::map<ItemKind, std::set<std::string>> ids;
         std::map<ItemKind, int> counts;
-        for (const ShopOffer& offer : shop.offers()) {
-            ids[offer.kind()].insert(offer.id());
-            ++counts[offer.kind()];
-            CHECK_FALSE(offer.isSold());
+        for (const ShopOffer* offer : offersOf(shop)) {
+            ids[offer->kind()].insert(offer->id());
+            ++counts[offer->kind()];
+            CHECK_FALSE(offer->isSold());
         }
         CHECK(counts[ItemKind::Card] == 5);
         CHECK(counts[ItemKind::Potion] == 2);
@@ -58,11 +64,34 @@ TEST_CASE("Shop_PricesComeFromConfig") {
     infra::RunBundle run = shopRun();
     const Shop shop = openShop(run.session());
     const ShopRules& rules = services().content().config().shop();
-    for (const ShopOffer& offer : shop.offers()) {
-        switch (offer.kind()) {
-            case ItemKind::Card: CHECK(offer.price() == rules.cardPrice(services().content().card(offer.id()).rarity())); break;
-            case ItemKind::Potion: CHECK(offer.price() == rules.potionPrice(services().content().potion(offer.id()).rarity())); break;
-            case ItemKind::Relic: CHECK(offer.price() == rules.relicPrice(services().content().relic(offer.id()).tier())); break;
+    for (const ShopOffer* offer : offersOf(shop)) {
+        switch (offer->kind()) {
+            case ItemKind::Card: CHECK(offer->price() == rules.cardPrice(services().content().card(offer->id()).rarity())); break;
+            case ItemKind::Potion: CHECK(offer->price() == rules.potionPrice(services().content().potion(offer->id()).rarity())); break;
+            case ItemKind::Relic: CHECK(offer->price() == rules.relicPrice(services().content().relic(offer->id()).tier())); break;
+        }
+    }
+}
+
+// Each offer resolves its own display text, so no caller has to switch on the kind (regression for review F9).
+TEST_CASE("Shop_OffersCarryCatalogNameAndDescription") {
+    infra::RunBundle run = shopRun();
+    const Shop shop = openShop(run.session());
+    const IContentCatalog& content = services().content();
+    for (const ShopOffer* offer : offersOf(shop)) {
+        switch (offer->kind()) {
+            case ItemKind::Card:
+                CHECK(offer->name() == content.card(offer->id()).title());
+                CHECK(offer->description() == content.card(offer->id()).base().description());
+                break;
+            case ItemKind::Potion:
+                CHECK(offer->name() == content.potion(offer->id()).name());
+                CHECK(offer->description() == content.potion(offer->id()).description());
+                break;
+            case ItemKind::Relic:
+                CHECK(offer->name() == content.relic(offer->id()).name());
+                CHECK(offer->description() == content.relic(offer->id()).description());
+                break;
         }
     }
 }
@@ -73,10 +102,10 @@ TEST_CASE("Shop_RelicStockExcludesOwnedAndStarter") {
     for (unsigned seed = 0; seed < 30; ++seed) {
         infra::RunBundle run = shopRun(setup);
         const Shop shop = openShop(run.session(), seed);
-        for (const ShopOffer& offer : shop.offers()) {
-            if (offer.kind() != ItemKind::Relic) continue;
-            CHECK(services().content().relic(offer.id()).tier() != RelicTier::Starter);
-            CHECK_FALSE(run.session().player().hasRelic(offer.id()));
+        for (const ShopOffer* offer : offersOf(shop)) {
+            if (offer->kind() != ItemKind::Relic) continue;
+            CHECK(services().content().relic(offer->id()).tier() != RelicTier::Starter);
+            CHECK_FALSE(run.session().player().hasRelic(offer->id()));
         }
     }
 }
@@ -87,13 +116,13 @@ TEST_CASE("Shop_BuyCardDeductsGoldAndAddsEntry") {
     infra::RunBundle run = shopRun(setup);
     Shop shop = openShop(run.session());
     const std::size_t index = firstOffer(shop, ItemKind::Card);
-    const ShopOffer offer = shop.offers()[index];
+    const ShopOffer& offer = shop.offer(index);
 
     CHECK(shop.buy(run.session(), index) == ShopResult::Ok);
     CHECK(run.session().gold() == 500 - offer.price());
     REQUIRE(run.session().player().deckSize() == 11);
     CHECK(run.session().player().cardAt(10).id() == offer.id());
-    CHECK(shop.offers()[index].isSold());
+    CHECK(shop.offer(index).isSold());
 }
 
 TEST_CASE("Shop_BuyPotionAndRelicGrantItems") {
@@ -106,8 +135,8 @@ TEST_CASE("Shop_BuyPotionAndRelicGrantItems") {
     CHECK(shop.buy(run.session(), potion) == ShopResult::Ok);
     CHECK(shop.buy(run.session(), relic) == ShopResult::Ok);
     CHECK(potionIds(run.session().player()).size() == 2);
-    CHECK(run.session().player().hasRelic(shop.offers()[relic].id()));
-    CHECK(run.session().gold() == 1000 - shop.offers()[potion].price() - shop.offers()[relic].price());
+    CHECK(run.session().player().hasRelic(shop.offer(relic).id()));
+    CHECK(run.session().gold() == 1000 - shop.offer(potion).price() - shop.offer(relic).price());
 }
 
 TEST_CASE("Shop_NotEnoughGoldLeavesStateUnchanged") {
@@ -115,9 +144,9 @@ TEST_CASE("Shop_NotEnoughGoldLeavesStateUnchanged") {
     setup.gold = 10;
     infra::RunBundle run = shopRun(setup);
     Shop shop = openShop(run.session());
-    for (std::size_t i = 0; i < shop.offers().size(); ++i) {
+    for (std::size_t i = 0; i < shop.offerCount(); ++i) {
         CHECK(shop.buy(run.session(), i) == ShopResult::NotEnoughGold);
-        CHECK_FALSE(shop.offers()[i].isSold());
+        CHECK_FALSE(shop.offer(i).isSold());
     }
     CHECK(shop.removeCard(run.session(), 0) == ShopResult::NotEnoughGold);
     CHECK(run.session().gold() == 10);
@@ -132,7 +161,7 @@ TEST_CASE("Shop_ExactGoldIsEnough") {
     Shop shop = openShop(run.session());
     const std::size_t index = firstOffer(shop, ItemKind::Card);
     RunSetup setup;
-    setup.gold = shop.offers()[index].price();
+    setup.gold = shop.offer(index).price();
     infra::RunBundle exact = shopRun(setup);
     CHECK(shop.buy(exact.session(), index) == ShopResult::Ok);
     CHECK(exact.session().gold() == 0);
@@ -149,7 +178,7 @@ TEST_CASE("Shop_SoldOutRejected") {
     CHECK(shop.buy(run.session(), index) == ShopResult::SoldOut);
     CHECK(run.session().gold() == gold);
     CHECK(run.session().player().deckSize() == 11);
-    CHECK(shop.buy(run.session(), shop.offers().size()) == ShopResult::InvalidIndex);
+    CHECK(shop.buy(run.session(), shop.offerCount()) == ShopResult::InvalidIndex);
 }
 
 TEST_CASE("Shop_PotionSlotsFullRejected") {
@@ -161,7 +190,7 @@ TEST_CASE("Shop_PotionSlotsFullRejected") {
     const std::size_t index = firstOffer(shop, ItemKind::Potion);
     CHECK(shop.buy(run.session(), index) == ShopResult::PotionSlotsFull);
     CHECK(run.session().gold() == 1000);
-    CHECK_FALSE(shop.offers()[index].isSold());
+    CHECK_FALSE(shop.offer(index).isSold());
 }
 
 TEST_CASE("Shop_RemovalOncePerVisit") {

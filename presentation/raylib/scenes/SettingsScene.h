@@ -21,6 +21,7 @@ public:
     bool isOverlay() const override { return true; }
 
 private:
+    AudioDevice& audio_;  // association: live volume preview
     app::SettingsController controller_;
     Slider volume_;
     std::vector<Button> speeds_;

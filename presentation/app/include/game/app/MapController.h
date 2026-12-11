@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -26,6 +27,7 @@ public:
     std::vector<NodeView> nodes() const;
     core::EnterResult select(int stageIndex);  // Ok -> opens the node's scene; otherwise nothing happens
     const core::RunSession& session() const { return run_.session(); }
+    std::optional<std::string> takeSaveFailure() noexcept { return run_.takeSaveFailure(); }  // failed auto-save
     void openPause();
     void openDeck();
 

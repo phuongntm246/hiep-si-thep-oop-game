@@ -20,7 +20,7 @@ public:
 
     const std::string& id() const noexcept { return id_; }
     const std::string& name() const noexcept { return name_; }
-    Intent intent() const;                                 // built from the effects, so it can never disagree
+    const Intent& intent() const noexcept { return intent_; }  // built once from the effects: cannot disagree
     void execute(Enemy& self, ICombatContext& ctx) const;  // the player is the "Enemy" target of enemy moves
 
 private:
@@ -28,6 +28,7 @@ private:
     std::string name_;
     IntentType type_;
     std::vector<std::unique_ptr<ICardEffect>> effects_;  // composition
+    Intent intent_;
 };
 
 }  // namespace game::core

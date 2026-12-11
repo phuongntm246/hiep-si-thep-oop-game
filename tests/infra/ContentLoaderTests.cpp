@@ -75,6 +75,10 @@ TEST_CASE("Loader_LoadsShippedData") {
     CHECK(config.combat().weakMultiplier() == doctest::Approx(0.75));
     CHECK(config.combat().vulnerableMultiplier() == doctest::Approx(1.5));
     CHECK(config.reward(NodeType::EliteCombat).relic());
+    CHECK_FALSE(config.reward(NodeType::EliteCombat).dropsRelicTier(RelicTier::Starter));
+    CHECK(config.reward(NodeType::EliteCombat).dropsRelicTier(RelicTier::Common));
+    CHECK(config.reward(NodeType::EliteCombat).dropsRelicTier(RelicTier::Uncommon));
+    CHECK_FALSE(config.reward(NodeType::NormalCombat).relic());
     CHECK(config.reward(NodeType::EliteCombat).guaranteedRare() == 1);
     CHECK_THROWS_AS(config.reward(NodeType::Shop), std::out_of_range);
 
@@ -214,6 +218,36 @@ TEST_CASE("Loader_RejectsMissingRewardRule") {
     const DataLoadError e = loadError(data.path());
     CHECK(e.file() == "config.json");
     CHECK(e.pointer() == "/rewards/Bosss");
+}
+
+// Shop rules are validated at load like reward rules, so a bad config never throws on entering a shop.
+TEST_CASE("Loader_RejectsShopCardWeightsAllZero") {
+    DataCopy data;
+    data.patch("config.json", R"("cardRarityWeights": {"common": 60, "uncommon": 30, "rare": 10})",
+               R"("cardRarityWeights": {"common": 0, "uncommon": 0, "rare": 0})");
+    const DataLoadError e = loadError(data.path());
+    CHECK(e.file() == "config.json");
+    CHECK(e.pointer() == "/shop");
+}
+
+TEST_CASE("Loader_RejectsUnpricedShopCardRarity") {
+    // Rare has weight 0 but a sold-out rolled rarity falls back to Rare, so it still needs a price.
+    DataCopy data;
+    data.patch("config.json", R"("cardPrices": {"common": 50, "uncommon": 75, "rare": 150})",
+               R"("cardPrices": {"common": 50, "uncommon": 75})");
+    data.patch("config.json", R"("cardRarityWeights": {"common": 60, "uncommon": 30, "rare": 10})",
+               R"("cardRarityWeights": {"common": 60, "uncommon": 30, "rare": 0})");
+    const DataLoadError e = loadError(data.path());
+    CHECK(e.file() == "config.json");
+    CHECK(e.pointer() == "/shop");
+}
+
+TEST_CASE("Loader_RejectsDuplicateRewardRelicTier") {
+    DataCopy data;
+    data.patch("config.json", R"("relicTiers": ["common", "uncommon"])", R"("relicTiers": ["common", "common"])");
+    const DataLoadError e = loadError(data.path());
+    CHECK(e.file() == "config.json");
+    CHECK(e.pointer() == "/rewards/EliteCombat/relicTiers/1");
 }
 
 TEST_CASE("Loader_RejectsMissingFileAndInvalidJson") {

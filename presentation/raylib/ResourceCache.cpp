@@ -66,10 +66,4 @@ void ResourceCache::play(Sfx effect) const {
     }
 }
 
-void ResourceCache::setMasterVolume(float volume01) const {
-    if (IsAudioDeviceReady()) {
-        SetMasterVolume(volume01);
-    }
-}
-
 }  // namespace game::ui

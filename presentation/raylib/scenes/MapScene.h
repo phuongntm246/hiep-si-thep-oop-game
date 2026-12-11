@@ -22,6 +22,7 @@ public:
     void draw() const override;
 
 private:
+    void refresh();  // node states + a pending auto-save failure toast
     static Vector2 nodeCenter(std::size_t index, std::size_t count);
     std::optional<std::size_t> nodeAt(app::Vec2 point) const;
 

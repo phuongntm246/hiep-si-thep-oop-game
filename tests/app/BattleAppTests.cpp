@@ -3,7 +3,7 @@
 #include "app/AppTestSupport.h"
 #include "doctest/doctest.h"
 #include "game/app/BattleController.h"
-#include "game/app/BattleEventFeed.h"
+#include "game/app/BattleHUDView.h"
 #include "game/app/BattleInputController.h"
 #include "game/app/BattleLayout.h"
 #include "game/app/BattleSession.h"
@@ -11,6 +11,7 @@
 #include "game/core/Card.h"
 #include "game/core/Enemy.h"
 #include "game/core/Player.h"
+#include "game/core/Random.h"
 
 using namespace game;
 using namespace game::test;
@@ -31,7 +32,9 @@ RunSetup allStrikes() {
 // A battle on stage 1 with an input controller, as the battle screen would build it.
 struct InputBattle {
     explicit InputBattle(const RunSetup& setup = allStrikes())
-        : bundle(makeRun(setup)), battle(bundle.session(), services()), input(battle.engine(), layout) {
+        : bundle(makeRun(setup)),
+          battle(bundle.session(), std::make_unique<core::Random>(bundle.session().stageSeed(1)), services()),
+          input(battle.engine(), layout) {
         battle.engine().startBattle();
     }
     core::CombatEngine& engine() { return battle.engine(); }
@@ -138,6 +141,25 @@ TEST_CASE("BattleInputController keyboard selection plays on enemy click") {
     CHECK(b.engine().enemy(0).currentHp() == hp - 6);
 }
 
+TEST_CASE("BattleInputController keyboard-selected untargeted card: other clicks keep their own meaning") {
+    RunSetup setup;
+    setup.deck.assign(10, core::DeckEntry("defend", false));
+    InputBattle b(setup);
+    InputSnapshot digit;
+    digit.digitPressed = 1;
+    b.input.handle(digit, false);
+    REQUIRE(b.input.mode() == Mode::CardSelected);
+    b.click(b.layout.endTurnButton().center());  // ends the turn; the selected Defend is not played
+    CHECK(b.engine().turnCount() == 2);
+    CHECK(b.input.mode() == Mode::Idle);
+    CHECK(b.engine().player().block() == 0);
+
+    b.input.handle(digit, false);
+    b.click({640.0f, 50.0f});  // above the play line: plays it
+    CHECK(b.engine().player().block() > 0);
+    CHECK(b.engine().deck().size(core::Pile::Hand) == 4);
+}
+
 TEST_CASE("BattleInputController potion targeting cancels on right click") {
     InputBattle b;
     b.click(b.layout.potionSlot(0).center());
@@ -192,21 +214,21 @@ TEST_CASE("BattleLayout fits 10 cards inside screen width") {
     CHECK(layout.handCard(0, 10).y > layout.playLineY());
 }
 
-TEST_CASE("BattleEventFeed queues animations for engine events and detaches") {
+TEST_CASE("BattleHUDView queues animations for engine events and detaches") {
     InputBattle b;
     {
-        app::BattleEventFeed feed(b.engine());
+        app::BattleHUDView hudView(b.engine());
         b.drag(b.card(0), b.enemy());
-        REQUIRE(feed.busy());
+        REQUIRE(hudView.busy());
         bool enemyHit = false;
-        app::VisualEventQueue copy = feed.queue();
+        app::VisualEventQueue copy = hudView.queue();
         while (const auto* event = copy.current()) {
             enemyHit = enemyHit || (event->kind == app::VisualEventQueue::Kind::Damage && event->side == core::Side::Enemy);
             copy.update(10.0f, 1.0f);
         }
         CHECK(enemyHit);
     }
-    b.drag(b.card(0), b.enemy());  // the feed is gone: no dangling observer
+    b.drag(b.card(0), b.enemy());  // the HUD view is gone: no dangling observer
     CHECK(b.engine().player().currentEnergy() == 1);
 }
 
@@ -237,6 +259,9 @@ TEST_CASE("BattleController victory waits for animations, then records it and op
         }
     }
     REQUIRE(battle.engine().outcome() == std::optional<core::BattleOutcome>(core::BattleOutcome::Victory));
+    InputSnapshot esc;
+    esc.escPressed = true;
+    battle.handleInput(esc);  // battle decided: no Pause (Result would replace the Pause, not the battle)
     battle.update(100.0f);
     CHECK(f.run.session().victoryRecorded());
     CHECK(f.nav.calls == std::vector<RecordingNavigator::Call>{{"replace", app::SceneId::Result}});

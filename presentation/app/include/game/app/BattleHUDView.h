@@ -9,14 +9,14 @@
 
 namespace game::app {
 
-// Observer (spec BattleHUDView's raylib-free half): subscribes to the engine for its whole lifetime and turns events
-// into VisualEventQueue animations. The UI's BattleHUDView reads queue() to animate; it never computes rules.
-class BattleEventFeed final : public core::ICombatObserver {
+// Spec "BattleHUDView" (Observer, §7.2.5): subscribes to CombatEngine for its whole lifetime and turns each event
+// into a VisualEventQueue animation. Kept raylib-free so it is unit-testable; ui::BattleHUDRenderer only draws it.
+class BattleHUDView final : public core::ICombatObserver {
 public:
-    explicit BattleEventFeed(core::CombatEngine& engine);  // attaches
-    ~BattleEventFeed() override;                           // detaches
-    BattleEventFeed(const BattleEventFeed&) = delete;
-    BattleEventFeed& operator=(const BattleEventFeed&) = delete;
+    explicit BattleHUDView(core::CombatEngine& engine);  // attaches
+    ~BattleHUDView() override;                           // detaches
+    BattleHUDView(const BattleHUDView&) = delete;
+    BattleHUDView& operator=(const BattleHUDView&) = delete;
 
     void update(float dtSeconds, float speed) { queue_.update(dtSeconds, speed); }
     bool busy() const noexcept { return queue_.busy(); }
@@ -41,7 +41,7 @@ public:
 private:
     void pushFor(const core::Combatant& who, VisualEventQueue::Kind kind, int amount, float seconds);
 
-    core::CombatEngine& engine_;  // association; outlives the feed
+    core::CombatEngine& engine_;  // association; outlives the view
     VisualEventQueue queue_;      // composition
     std::optional<core::BattleOutcome> ended_;
 };

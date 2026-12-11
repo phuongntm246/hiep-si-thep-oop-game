@@ -5,11 +5,18 @@
 namespace game::app {
 
 MainMenuController::MainMenuController(AppServices& services, ActiveRun& run, SceneNavigator& nav)
-    : services_(services), nav_(nav), flow_(run, services.saves, nav) {}
+    : services_(services), run_(run), nav_(nav), flow_(run, services.saves, nav) {
+    run_.end();
+}
 
 void MainMenuController::refresh() {
-    canContinue_ = services_.saves.probe() == infra::SaveStatus::Valid;
+    canContinue_ = services_.saves.probe().status == infra::SaveStatus::Valid;
     notice_ = canContinue_ ? std::string() : std::string(text::kNoValidSave);
+    showSaveFailure();
+}
+
+void MainMenuController::showSaveFailure() {
+    if (auto failure = run_.takeSaveFailure()) notice_ = std::move(*failure);
 }
 
 void MainMenuController::newRun() { flow_.startRun(services_.game.runs().newRun(services_.newSeed())); }

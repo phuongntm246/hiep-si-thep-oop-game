@@ -1,18 +1,15 @@
 #include "game/app/EventController.h"
 
-#include "game/core/Random.h"
-
 namespace game::app {
 
 namespace {
-core::TreasureEvent makeEvent(const AppServices& services, const core::RunSession& session) {
-    core::Random rng(session.stageSeed(session.currentStage()));
-    return services.game.treasures().generate(session, rng);
+core::TreasureEvent makeEvent(const AppServices& services, const ActiveRun& run) {
+    return services.game.treasures().generate(run.session(), *run.stageRandom());
 }
 }  // namespace
 
 EventController::EventController(AppServices& services, ActiveRun& run, SceneNavigator& nav)
-    : run_(run), nav_(nav), flow_(run, services.saves, nav), event_(makeEvent(services, run.session())) {}
+    : run_(run), nav_(nav), flow_(run, services.saves, nav), event_(makeEvent(services, run)) {}
 
 const std::string& EventController::title() const { return run_.session().currentNode().title(); }
 

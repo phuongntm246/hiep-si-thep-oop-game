@@ -69,8 +69,8 @@ public:
 
     void onShop(app::ShopController& shop) override {
         for (const core::ItemKind kind : {core::ItemKind::Relic, core::ItemKind::Card, core::ItemKind::Potion}) {
-            for (std::size_t i = 0; i < shop.offers().size(); ++i) {
-                const core::ShopOffer& offer = shop.offers()[i];
+            for (std::size_t i = 0; i < shop.offerCount(); ++i) {
+                const core::ShopOffer& offer = shop.offer(i);
                 if (offer.kind() == kind && !offer.isSold() && offer.price() <= shop.gold()) shop.buy(i);
             }
         }

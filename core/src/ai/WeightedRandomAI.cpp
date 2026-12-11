@@ -19,7 +19,7 @@ bool WeightedRandomAI::isExcluded(std::size_t index) const {
     return moves_.size() > 1 && last_ == index && streak_ >= maxConsecutive_;
 }
 
-const EnemyMove& WeightedRandomAI::decideNextMove(const Enemy& /*self*/) {
+void WeightedRandomAI::decideNextMove(const Enemy& /*self*/) {
     int total = 0;
     for (std::size_t i = 0; i < moves_.size(); ++i)
         if (!isExcluded(i)) total += weights_[i];
@@ -36,14 +36,11 @@ const EnemyMove& WeightedRandomAI::decideNextMove(const Enemy& /*self*/) {
     streak_ = (last_ == chosen) ? streak_ + 1 : 1;
     last_ = chosen;
     planned_ = &moves_[chosen];
-    return *planned_;
 }
 
 void WeightedRandomAI::executeMove(Enemy& self, ICombatContext& ctx) {
     if (!planned_) throw std::logic_error("WeightedRandomAI::executeMove before decideNextMove");
-    const EnemyMove* move = planned_;
-    planned_ = nullptr;
-    move->execute(self, ctx);
+    planned_->execute(self, ctx);
 }
 
 }  // namespace game::core

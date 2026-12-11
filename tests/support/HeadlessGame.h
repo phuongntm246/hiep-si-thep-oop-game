@@ -69,7 +69,7 @@ struct RunLog {
     std::optional<core::RunSummary> summary;               // set when Result opens in summary mode
     std::optional<core::RunStatus> finalStatus;
     int finalStage = 0;           // current stage when the summary opened (the stage of death on defeat)
-    bool bossPhase2 = false;      // the HUD feed animated a boss phase change to 2
+    bool bossPhase2 = false;      // the HUD view animated a boss phase change to 2
     int rejectedCommands = 0;     // battle commands the engine refused
 };
 
@@ -179,10 +179,10 @@ public:
     }
 
 private:
-    // The HUD feed animates one event at a time; every event becomes current() for at least one frame as long
+    // The HUD view animates one event at a time; every event becomes current() for at least one frame as long
     // as dt * speed is shorter than the shortest animation.
     void watch() {
-        const auto* event = controller_.feed().queue().current();
+        const auto* event = controller_.hudView().queue().current();
         if (event != nullptr && event->kind == app::VisualEventQueue::Kind::BossPhase && event->amount == 2)
             ctx_.log.bossPhase2 = true;
     }

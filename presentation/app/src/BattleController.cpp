@@ -6,17 +6,19 @@ BattleController::BattleController(AppServices& services, ActiveRun& run, SceneN
     : services_(services),
       nav_(nav),
       flow_(run, services.saves, nav),
-      battle_(std::make_unique<BattleSession>(run.session(), services.game)),
-      feed_(std::make_unique<BattleEventFeed>(battle_->engine())),
+      battle_(std::make_unique<BattleSession>(run.session(), run.stageRandom(), services.game)),
+      hudView_(std::make_unique<BattleHUDView>(battle_->engine())),
       input_(battle_->engine(), layout_) {}
 
 void BattleController::start() { battle_->engine().startBattle(); }
 
 bool BattleController::inputLocked() const {
-    return feed_->busy() || battle_->engine().phase() != core::BattlePhase::PlayerTurn;
+    return hudView_->busy() || battle_->engine().phase() != core::BattlePhase::PlayerTurn;
 }
 
 void BattleController::handleInput(const InputSnapshot& input) {
+    // Battle decided: update() hands it to StageFlow; a Pause pushed now would be replaced instead of the battle.
+    if (battle_->engine().outcome()) return;
     if (input.escPressed && !input_.cancel()) {
         nav_.push(SceneId::Pause);
         return;
@@ -31,8 +33,8 @@ std::optional<core::CommandResult> BattleController::takeRejection() noexcept {
 }
 
 void BattleController::update(float dtSeconds) {
-    feed_->update(dtSeconds, services_.settings.animationSpeed());
-    if (!finished_ && battle_->engine().outcome() && !feed_->busy()) {
+    hudView_->update(dtSeconds, services_.settings.animationSpeed());
+    if (!finished_ && battle_->engine().outcome() && !hudView_->busy()) {
         finished_ = true;
         flow_.finishBattle(battle_->engine());
     }

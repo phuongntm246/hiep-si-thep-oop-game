@@ -98,7 +98,7 @@ private:
 
     // IBattleStateHost
     Player& hostPlayer() override { return player_; }
-    std::vector<Enemy*>& hostEnemies() override { return enemies_; }
+    const std::vector<Enemy*>& hostEnemies() override { return enemies_; }
     DeckManager& hostDeck() override { return deck_; }
     ICombatContext& context() override { return *this; }
     const CombatRules& hostRules() override { return rules_; }

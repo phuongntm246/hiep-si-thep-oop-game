@@ -1,4 +1,6 @@
 #include <memory>
+#include <optional>
+#include <string>
 #include <stdexcept>
 #include <vector>
 
@@ -7,6 +9,7 @@
 #include "game/core/Random.h"
 #include "run/RunTestSupport.h"
 #include "support/FakeCombatContext.h"
+#include "support/RecordingObserver.h"
 
 using namespace game::core;
 using namespace game::infra;
@@ -192,6 +195,44 @@ TEST_CASE("EnemyFactory_BuildsPhasedBossWithThreshold75") {
     battle.engine->execute(game::core::EndTurnCommand{});
     CHECK(boss.strength() == 4);
     CHECK(battle.player().currentHp() == 80 - 14 - 24);  // Cuồng Nộ: 20 base + 4 Strength
+}
+
+// UC05 extend through the real engine, EnemyTurnState and the shipped dark_lord data: at HP <= 75 the boss gains
+// 4 Strength once, its planned move is replaced, observers hear the phase change and then the new intent, and
+// the Strength carries into later turns (24, 24, then 15 Block).
+TEST_CASE("Engine_BossPhaseTwo_RealData_StrengthOnceIntentReplacedEventsRaised") {
+    RealBattle battle(10);
+    RecordingObserver observer;
+    battle.engine->attach(observer);
+    Enemy& boss = *battle.enemies[0];
+    battle.engine->startBattle();
+    REQUIRE(boss.nextIntent().baseDamage() == 14);  // phase 1 planned Hắc Kiếm
+
+    std::optional<int> intentAtPhaseEvent;
+    observer.hook = [&](const std::string& event) {
+        if (event == "Phase:" + boss.name() + ":2") intentAtPhaseEvent = boss.nextIntent().baseDamage();
+    };
+    boss.takeDamage(75);  // HP 75: inclusive threshold
+    battle.engine->execute(EndTurnCommand{});
+
+    REQUIRE(observer.count("Phase:" + boss.name() + ":2") == 1);
+    CHECK(intentAtPhaseEvent == 20);  // Cuồng Nộ replaced Hắc Kiếm before observers were told
+    const long phaseAt = observer.indexOf("Phase:" + boss.name() + ":2");
+    CHECK(observer.events().at(static_cast<std::size_t>(phaseAt) + 1) == "Intent:" + boss.name());
+    CHECK(phaseAt < observer.indexOf("Hp:" + battle.player().name() + ":80->56"));
+    CHECK(boss.strength() == 4);
+    CHECK(battle.player().currentHp() == 56);  // 20 + 4, not the planned 14
+
+    CHECK(battle.engine->previewIntentDamage(0) == 24);  // second Cuồng Nộ, Strength included
+    battle.engine->execute(EndTurnCommand{});
+    CHECK(battle.player().currentHp() == 32);
+    CHECK(boss.nextIntent().type() == IntentType::Defend);
+    battle.engine->execute(EndTurnCommand{});
+    CHECK(boss.block() == 15);
+    CHECK(battle.player().currentHp() == 32);
+    CHECK(boss.strength() == 4);  // granted once only
+    CHECK(observer.count("Phase:" + boss.name() + ":2") == 1);
+    CHECK(battle.engine->previewIntentDamage(0) == 24);
 }
 
 TEST_CASE("RunFactory_RestorePreservesDeckOrderAndUpgradeFlags") {

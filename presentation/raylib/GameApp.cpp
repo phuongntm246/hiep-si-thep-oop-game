@@ -50,13 +50,13 @@ std::string describe(const infra::DataLoadError& error) {
 // Everything that needs the data files. Members are destroyed bottom-up: scenes (whose controllers borrow the
 // run and services) first, the GameServices last.
 struct GameApp::World {
-    World(const std::filesystem::path& exeDir, const ResourceCache& res)
+    World(const std::filesystem::path& exeDir, const ResourceCache& res, AudioDevice& audio)
         : game(infra::GameServices::load(exeDir / "data")),
           saves(exeDir / "save.json", game->content()),
           settingsStore(exeDir / "settings.json", exeDir / "data" / "settings.default.json"),
           settings(settingsStore.load()),
           services{*game, saves, settingsStore, settings, &freshSeed},
-          loader(SceneContext{services, run, res}),
+          loader(SceneContext{services, run, res, audio}),
           scenes(loader) {}
 
     std::unique_ptr<infra::GameServices> game;
@@ -79,7 +79,7 @@ GameApp::~GameApp() = default;
 
 int GameApp::run() {
     try {
-        world_ = std::make_unique<World>(exeDir_, resources_);
+        world_ = std::make_unique<World>(exeDir_, resources_, audio_);
     } catch (const infra::DataLoadError& error) {
         ErrorSceneFactory errors(resources_, describe(error));
         app::SceneManager scenes(errors);
@@ -87,7 +87,7 @@ int GameApp::run() {
         loop(scenes);
         return 1;
     }
-    resources_.setMasterVolume(world_->settings.masterVolume());
+    audio_.setMasterVolume(world_->settings.masterVolume());
     world_->scenes.push(app::SceneId::MainMenu);
     loop(world_->scenes);
     return 0;

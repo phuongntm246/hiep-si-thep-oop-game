@@ -13,7 +13,8 @@ namespace game::app {
 // UC03/04/05: turns pointer/keyboard input into battle commands. Owns the drag state machine; every rule
 // (energy, targets, phase) is decided by the engine, which answers with a CommandResult.
 //   Idle --press on hand card--> DraggingCard --release--> play (enemy rect / above play line) or cancel
-//   Idle --digit 1..9--> CardSelected --click enemy / Enter--> play; ESC/right click cancels
+//   Idle --digit 1..9--> CardSelected --click enemy (targeted) / click above play line or Enter (untargeted)-->
+//   play; any other click drops the selection and acts as in Idle; ESC/right click cancels
 //   Idle --click potion slot--> TargetingPotion (targeted potion) --click enemy--> use; ESC/right click cancels
 class BattleInputController final {
 public:

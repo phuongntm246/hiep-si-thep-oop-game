@@ -43,7 +43,7 @@ inline constexpr const char* kReward = "Phần thưởng";
 inline constexpr const char* kGold = "Vàng";
 inline constexpr const char* kChooseCard = "Chọn 1 thẻ bài";
 inline constexpr const char* kSkipCard = "Bỏ qua thẻ thưởng";
-inline constexpr const char* kRelic = "Cổ vật";
+inline constexpr const char* kRelic = "Di vật";
 inline constexpr const char* kNext = "Tiếp tục";
 inline constexpr const char* kFloorsCleared = "Số tầng đã vượt";
 inline constexpr const char* kEnemiesKilled = "Kẻ địch đã hạ";
@@ -63,11 +63,10 @@ inline constexpr const char* kVolume = "Âm lượng";
 inline constexpr const char* kAnimationSpeed = "Tốc độ hoạt ảnh";
 inline constexpr const char* kSave = "Lưu";
 inline constexpr const char* kBack = "Quay lại";
+inline constexpr const char* kSaveFailed = "Không lưu được tiến trình — trò chơi vẫn tiếp tục";
 inline constexpr const char* kSettingsSaveFailed = "Không lưu được cài đặt";
 inline constexpr const char* kDataLoadError = "Không đọc được dữ liệu trò chơi";
 inline constexpr const char* kStrength = "Sức mạnh";
-inline constexpr const char* kWeakTip = "Yếu: gây ít hơn 25% sát thương";
-inline constexpr const char* kVulnerableTip = "Dễ tổn thương: nhận thêm 50% sát thương";
 
 std::string of(core::CommandResult result);  // "" for Ok
 std::string of(core::ShopResult result);     // "" for Ok; NotEnoughGold -> "Không đủ Vàng"
@@ -77,5 +76,8 @@ std::string of(core::NodeType type);
 std::string of(core::StatusType type);
 std::string of(core::IntentType type);
 std::string of(core::CardType type);
+// Status tooltips state the multipliers from data/config.json (CombatEngine::rules()), never a copy.
+std::string weakTip(double multiplier);        // "Yếu: gây ít hơn 25% sát thương" for 0.75
+std::string vulnerableTip(double multiplier);  // "Dễ tổn thương: nhận thêm 50% sát thương" for 1.5
 
 }  // namespace game::app::text
