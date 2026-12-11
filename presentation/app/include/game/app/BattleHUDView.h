@@ -12,7 +12,9 @@
 namespace game::app {
 
 // Spec "BattleHUDView" (Observer, §7.2.5): subscribes to CombatEngine for its whole lifetime and turns each event
-// into a VisualEventQueue animation. Kept raylib-free so it is unit-testable; ui::BattleHUDRenderer only draws it.
+// that needs feedback into a VisualEventQueue animation (push). Values that need none (energy, hand, intents) are
+// read from the engine each frame by ui::BattleHUDRenderer (pull), so those events are not overridden.
+// Kept raylib-free so it is unit-testable; ui::BattleHUDRenderer only draws it.
 class BattleHUDView final : public core::ICombatObserver {
 public:
     explicit BattleHUDView(core::CombatEngine& engine);  // attaches
@@ -37,6 +39,7 @@ public:
     void onBlockChanged(const core::Combatant& who, int newBlock) override;
     void onStatusesChanged(const core::Combatant& who) override;
     void onTurnStarted(core::Side side, int turnNumber) override;
+    void onDeckReshuffled() override;  // UC03 «extend»: discard pile shuffled into the draw pile
     void onCardPlayed(const core::Card& card) override;
     void onPotionUsed(const core::Potion& potion) override;
     void onEnemyPhaseChanged(const core::Enemy& enemy, int phase) override;
@@ -47,6 +50,7 @@ public:
     static constexpr float kHitSeconds = 0.35f;
     static constexpr float kShortSeconds = 0.2f;
     static constexpr float kBannerSeconds = 0.9f;
+    static constexpr float kToastSeconds = 0.6f;
 
 private:
     static VisualEventQueue::VisualEvent event(VisualEventQueue::Kind kind, core::Side side, int amount, float seconds);

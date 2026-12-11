@@ -66,7 +66,7 @@ void ResultScene::handleInput(const app::InputSnapshot& input) {
     const bool hasChoices = !controller_.cardChoices().empty();  // the Boss reward offers no card
     if (hasChoices && clicked(skip_, input)) {
         controller_.skipCard();
-    } else if (clicked(confirm_, input)) {
+    } else if (clicked(confirm_, input) || input.enterPressed) {  // Enter = "Tiếp tục" (keyboard)
         res().play(Sfx::Buy);
         controller_.confirm();
     }

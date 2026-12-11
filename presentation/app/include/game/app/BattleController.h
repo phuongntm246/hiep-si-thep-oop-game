@@ -38,7 +38,6 @@ public:
     // Data record (name + description) of the potion in that slot, for the tooltip; nullptr for an empty slot.
     const core::PotionDefinition* potionDefinition(std::size_t slot) const;
     const BattleInputController& input() const noexcept { return input_; }
-    const core::Player& player() const noexcept { return battle_->engine().player(); }
 
 private:
     AppServices& services_;

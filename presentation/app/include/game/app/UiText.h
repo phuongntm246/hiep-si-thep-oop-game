@@ -8,8 +8,9 @@
 #include "game/core/run/RunSession.h"
 #include "game/core/run/Shop.h"
 
-// All Vietnamese UI strings (UTF-8, NFC) in one place; result enums map to messages exhaustively
-// (-Werror=switch makes a new enum value a build error until it has a text).
+// Shared Vietnamese UI strings (UTF-8, NFC): titles, button labels and messages used by the controllers and
+// several scenes. Result enums map to messages exhaustively (-Werror=switch makes a new enum value a build error
+// until it has a text). One-off captions of a single screen stay next to the code that draws them.
 namespace game::app::text {
 
 inline constexpr const char* kGameTitle = "Hiệp Sĩ Thép";
@@ -36,6 +37,7 @@ inline constexpr const char* kPotions = "Bình thuốc";
 inline constexpr const char* kPlayerTurn = "Lượt của bạn";
 inline constexpr const char* kEnemyTurn = "Lượt kẻ địch";
 inline constexpr const char* kBossPhase = "Chúa Tể nổi giận!";
+inline constexpr const char* kDeckReshuffled = "Xáo lại chồng bài bỏ";
 inline constexpr const char* kBossPhase2 = "Pha 2: Cuồng nộ";
 inline constexpr const char* kPotionUseHint = "Nhấp để dùng — không tốn Năng lượng";
 inline constexpr const char* kPotionTargetHint = "Nhấp rồi chọn kẻ địch — không tốn Năng lượng";

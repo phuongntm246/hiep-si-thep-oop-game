@@ -13,8 +13,8 @@ struct Cards {
     explicit Cards(int n) {
         for (int i = 0; i < n; ++i) owned.push_back(plainCard("c" + std::to_string(i)));
     }
-    std::vector<Card*> view() const {
-        std::vector<Card*> v;
+    std::vector<const Card*> view() const {
+        std::vector<const Card*> v;
         for (const auto& c : owned) v.push_back(c.get());
         return v;
     }
@@ -31,7 +31,7 @@ std::vector<std::string> ids(const std::vector<const Card*>& cards) {
 
 TEST_CASE("Shuffle_FisherYatesWithScriptedRng") {
     Cards cards(4);
-    std::vector<Card*> v = cards.view();
+    std::vector<const Card*> v = cards.view();
     FakeRandom rng({0, 2, 0});
 
     DeckManager::shuffle(v, rng);
@@ -49,7 +49,7 @@ TEST_CASE("StartBattle_DrawPileIsMasterCopy") {
     deck.startBattle();
     CHECK(deck.size(Pile::Draw) == 10);
     CHECK(deck.size(Pile::Hand) == 0);
-    const std::vector<Card*> master = cards.view();
+    const std::vector<const Card*> master = cards.view();
     CHECK(ids(deck.cards(Pile::Draw)) == ids({master.begin(), master.end()}));
 
     deck.draw(5);
@@ -126,7 +126,7 @@ TEST_CASE("MasterDeckUnchangedAfterExhaust") {
     deck.startBattle();
     deck.draw(5);
 
-    Card* card = deck.takeFromHand(0);
+    const Card* card = deck.takeFromHand(0);
     REQUIRE(card != nullptr);
     deck.exhaust(*card);
 

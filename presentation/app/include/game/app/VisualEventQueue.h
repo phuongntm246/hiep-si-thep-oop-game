@@ -21,7 +21,7 @@ public:
         }
     };
     enum class Kind { Damage, Heal, Block, Status, CardPlayed, PotionUsed, EnemyDefeated, TurnStarted, BossPhase,
-                      BattleEnded };
+                      BattleEnded, DeckReshuffled };
     struct VisualEvent {
         Kind kind = Kind::Damage;
         core::Side side = core::Side::Player;  // whose widget animates

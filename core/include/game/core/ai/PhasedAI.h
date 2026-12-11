@@ -8,8 +8,9 @@
 
 namespace game::core {
 
-// Strategy composed of two strategies (Decorator/Composite): switches to phase 2 once, at the start of
-// the enemy's own turn, when its HP <= thresholdHp; runs the on-enter effects and replaces the planned move.
+// Strategy that selects one of two sub-strategies by phase (State-like phase switch): every call is delegated to
+// exactly one of them. Switches to phase 2 once, at the start of the enemy's own turn, when its HP <= thresholdHp;
+// runs the on-enter effects and replaces the planned move.
 class PhasedAI final : public IEnemyAI {
 public:
     PhasedAI(std::unique_ptr<IEnemyAI> phase1, std::unique_ptr<IEnemyAI> phase2, int thresholdHp,

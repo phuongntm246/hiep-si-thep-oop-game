@@ -32,7 +32,7 @@ public:
     std::size_t deckSize() const noexcept { return deck_.size(); }
     Card& cardAt(std::size_t index);
     const Card& cardAt(std::size_t index) const;
-    std::vector<Card*> masterDeckView();  // non-owning, handed to DeckManager
+    std::vector<const Card*> masterDeckView() const;  // non-owning, read-only; handed to DeckManager
 
     void addRelic(std::unique_ptr<Relic> relic);
     bool hasRelic(const std::string& id) const;

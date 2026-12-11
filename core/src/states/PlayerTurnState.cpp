@@ -61,7 +61,7 @@ CommandResult PlayerTurnState::handlePlayCard(const PlayCardCommand& cmd) {
     ICombatObserver& events = host_.events();
     player.trySpendEnergy(card.cost());  // cannot fail: checked above
     events.onEnergyChanged(player.currentEnergy(), player.maxEnergy());
-    Card* played = deck.takeFromHand(cmd.handIndex());  // in limbo: a draw effect cannot reshuffle it
+    const Card* played = deck.takeFromHand(cmd.handIndex());  // in limbo: a draw effect cannot reshuffle it
     events.onHandChanged();
 
     played->play(player, target, host_.context());

@@ -51,10 +51,10 @@ Card& Player::cardAt(std::size_t index) { return *deck_.at(index); }
 
 const Card& Player::cardAt(std::size_t index) const { return *deck_.at(index); }
 
-std::vector<Card*> Player::masterDeckView() {
-    std::vector<Card*> view;
+std::vector<const Card*> Player::masterDeckView() const {
+    std::vector<const Card*> view;
     view.reserve(deck_.size());
-    for (auto& card : deck_) view.push_back(card.get());
+    for (const auto& card : deck_) view.push_back(card.get());
     return view;
 }
 

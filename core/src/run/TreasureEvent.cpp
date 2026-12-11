@@ -9,15 +9,28 @@
 
 namespace game::core {
 
-GoldOption::GoldOption(int amount) : amount_(detail::requireNonNegative(amount, "GoldOption amount")) {}
+namespace {
 
-std::string GoldOption::label() const { return "Nhận " + std::to_string(amount_) + " Vàng"; }
+// Replaces every occurrence of placeholder in text by value.
+std::string fill(std::string text, const std::string& placeholder, const std::string& value) {
+    for (std::size_t at = text.find(placeholder); at != std::string::npos; at = text.find(placeholder, at + value.size()))
+        text.replace(at, placeholder.size(), value);
+    return text;
+}
+
+}  // namespace
+
+GoldOption::GoldOption(int amount, std::string labelTemplate)
+    : amount_(detail::requireNonNegative(amount, "GoldOption amount")), labelTemplate_(std::move(labelTemplate)) {}
+
+std::string GoldOption::label() const { return fill(labelTemplate_, "{value}", std::to_string(amount_)); }
 
 void GoldOption::apply(RunSession& session) const { session.player().addGold(amount_); }
 
-RelicOption::RelicOption(const RelicDefinition& relic, const IRelicFactory& factory) : relic_(relic), factory_(factory) {}
+RelicOption::RelicOption(const RelicDefinition& relic, const IRelicFactory& factory, std::string labelTemplate)
+    : relic_(relic), factory_(factory), labelTemplate_(std::move(labelTemplate)) {}
 
-std::string RelicOption::label() const { return "Nhận Di vật: " + relic_.name(); }
+std::string RelicOption::label() const { return fill(labelTemplate_, "{name}", relic_.name()); }
 
 void RelicOption::apply(RunSession& session) const { session.player().addRelic(factory_.createRelic(relic_.id())); }
 
@@ -42,13 +55,13 @@ TreasureEvent TreasureGenerator::generate(const RunSession& session, IRandom& rn
     std::vector<std::unique_ptr<IEventOption>> options;
     for (const EventOptionSpec& spec : catalog_.stage(session.currentStage()).eventOptions()) {
         switch (spec.kind()) {
-            case EventOptionKind::Gold: options.push_back(std::make_unique<GoldOption>(spec.amount())); break;
+            case EventOptionKind::Gold: options.push_back(std::make_unique<GoldOption>(spec.amount(), spec.label())); break;
             case EventOptionKind::RandomRelic: {
                 std::vector<const RelicDefinition*> pool;
                 for (const RelicDefinition* relic : detail::unownedRelics(catalog_, session.player()))
                     if (relic->tier() == spec.relicTier()) pool.push_back(relic);
                 if (!pool.empty())
-                    options.push_back(std::make_unique<RelicOption>(*detail::takeRandom(pool, rng), relics_));
+                    options.push_back(std::make_unique<RelicOption>(*detail::takeRandom(pool, rng), relics_, spec.label()));
                 break;
             }
         }

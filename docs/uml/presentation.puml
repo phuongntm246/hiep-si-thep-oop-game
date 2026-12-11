@@ -20,6 +20,14 @@ left to right direction
 package "Game.Core (game::core)" {
   interface ICombatObserver
 }
+package "Game.Infrastructure (game::infra)" {
+  interface ISaveRepository {
+    +{abstract} probe() : SaveProbe
+    +{abstract} save(session : RunSession)
+    +{abstract} load(runs : RunFactory) : optional<RunBundle>
+    +{abstract} erase()
+  }
+}
 package "Presentation logic (game::app)" {
   abstract class Scene {
     +onEnter()
@@ -122,8 +130,7 @@ DeckViewScene --|> UiScene
 DeckViewScene --> ActiveRun
 SettingsScene --|> UiScene
 SettingsScene *-- SettingsController
-ErrorScene --|> Scene
-ErrorScene --> ResourceCache
+ErrorScene --|> UiScene
 MainMenuController --> ActiveRun
 MainMenuController --> SceneNavigator
 MainMenuController *-- StageFlow
@@ -153,6 +160,7 @@ PauseController --> SceneNavigator
 PauseController *-- StageFlow
 SettingsController --> SceneNavigator
 StageFlow --> ActiveRun
+StageFlow --> ISaveRepository
 StageFlow --> SceneNavigator
 Button --|> Widget
 Slider --|> Widget

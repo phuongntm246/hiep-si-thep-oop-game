@@ -7,7 +7,6 @@
 #include <game/core/Player.h>
 #include <game/core/run/RunSession.h>
 
-#include <array>
 #include <string>
 
 namespace game::ui {
@@ -32,14 +31,19 @@ struct KindStyle {
     Color color;
 };
 
-// Pure presentation table keyed by the offer's display category; what an offer does lives in the offer itself.
-constexpr std::array<KindStyle, 3> kKindStyles{{
-    {"Thẻ bài", Color{200, 90, 80, 255}},  // ItemKind::Card
-    {app::text::kPotions, theme::good},    // ItemKind::Potion
-    {app::text::kRelic, theme::accent},    // ItemKind::Relic
-}};
-
-const KindStyle& styleOf(core::ItemKind kind) { return kKindStyles.at(static_cast<std::size_t>(kind)); }
+// Pure presentation of the offer's display category; what an offer does lives in the offer itself.
+// Exhaustive switch: with -Werror=switch a new ItemKind does not build until it has a style here.
+const KindStyle& styleOf(core::ItemKind kind) {
+    static constexpr KindStyle kCard{"Thẻ bài", Color{200, 90, 80, 255}};
+    static constexpr KindStyle kPotion{app::text::kPotions, theme::good};
+    static constexpr KindStyle kRelic{app::text::kRelic, theme::accent};
+    switch (kind) {
+        case core::ItemKind::Card: return kCard;
+        case core::ItemKind::Potion: return kPotion;
+        case core::ItemKind::Relic: return kRelic;
+    }
+    return kCard;  // unreachable for a valid enum value
+}
 
 }  // namespace
 

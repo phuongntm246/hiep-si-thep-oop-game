@@ -4,7 +4,7 @@
 #include "game/app/SceneNavigator.h"
 #include "game/core/CombatEngine.h"
 #include "game/infra/run/RunFactory.h"
-#include "game/infra/save/SaveManager.h"
+#include "game/infra/save/ISaveRepository.h"
 
 namespace game::app {
 
@@ -13,7 +13,7 @@ namespace game::app {
 // happens, and ActiveRun carries a Vietnamese notice for the next screen.
 class StageFlow final {
 public:
-    StageFlow(ActiveRun& run, const infra::SaveManager& saves, SceneNavigator& nav) noexcept
+    StageFlow(ActiveRun& run, const infra::ISaveRepository& saves, SceneNavigator& nav) noexcept
         : run_(run), saves_(saves), nav_(nav) {}
 
     void startRun(infra::RunBundle bundle);  // new or continued run: hold it, save, open the Map
@@ -30,7 +30,7 @@ private:
     void persist(Write&& write);  // runs a save/erase; SaveError -> notice, never an exception
 
     ActiveRun& run_;
-    const infra::SaveManager& saves_;
+    const infra::ISaveRepository& saves_;
     SceneNavigator& nav_;
 };
 

@@ -90,6 +90,7 @@ void BattleHUDRenderer::update(float dtSeconds) {
             break;
         case Kind::CardPlayed:
         case Kind::PotionUsed:
+        case Kind::DeckReshuffled:
             res_.play(Sfx::Card);
             break;
         case Kind::BattleEnded:
@@ -504,6 +505,13 @@ void BattleHUDRenderer::drawAnimation() const {
                                std::string(app::text::kBlock) + " " + std::to_string(event->amount), rise,
                                Fade(theme::block, alpha));
             return;
+        case Kind::DeckReshuffled: {  // toast rising from the draw pile, whose counter has just refilled
+            const app::Rect pile = battle_.layout().drawPile();
+            draw::textCentered(res_, FontRole::Heading, app::text::kDeckReshuffled,
+                               Vector2{pile.x + pile.width / 2.0f + 90.0f, pile.y - 20.0f - 30.0f * t},
+                               Fade(theme::gold, alpha));
+            return;
+        }
         case Kind::TurnStarted:
         case Kind::BossPhase:
         case Kind::BattleEnded: {

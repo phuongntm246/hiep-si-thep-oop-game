@@ -18,7 +18,7 @@ Tài liệu kèm theo:
 |---|---|---|
 | UC01 | **Chơi mới / Tiếp tục hành trình.** Nút *Tiếp tục* chỉ bật khi `save.json` tồn tại và hợp lệ; nếu không có hoặc hỏng thì hiện thông báo và gợi ý *Chơi mới*. Chơi mới: Tầng 1, HP 80/80, 99 Vàng, 3 Năng lượng, bộ bài 5 Strike + 4 Defend + 1 Bash. | Menu chính |
 | UC02 | **Bản đồ 10 tầng.** Nút đã qua có dấu ✓, nút hiện tại sáng và bấm được, các nút sau bị khóa. Bấm nút khóa hoặc đã xong thì bị từ chối, màn hình giữ nguyên. | Bản đồ |
-| UC03 | **Đánh bài bằng kéo-thả.** Bài cần mục tiêu thả lên quái; bài không cần mục tiêu thả lên vùng phía trên tay bài. Thiếu năng lượng hoặc chưa tới lượt thì bài quay về tay kèm thông báo. Rút bài khi chồng rút cạn thì tự xáo lại chồng bỏ. | Trận đấu |
+| UC03 | **Đánh bài bằng kéo-thả.** Bài cần mục tiêu thả lên quái; bài không cần mục tiêu thả lên vùng phía trên tay bài. Thiếu năng lượng hoặc chưa tới lượt thì bài quay về tay kèm thông báo. Rút bài khi chồng rút cạn thì tự xáo lại chồng bỏ, có thông báo "Xáo lại chồng bài bỏ". | Trận đấu |
 | UC04 | **Dùng bình thuốc** (không tốn năng lượng). Bình cần mục tiêu thì chọn quái. Ô trống hoặc đang lượt quái thì không dùng được. | Trận đấu |
 | UC05 | **Kết thúc lượt và AI quái.** Quái hiện ý định (đánh bao nhiêu, phòng thủ, buff/debuff). Boss sang **pha 2** khi HP ≤ 75 (+4 Strength, đổi bộ chiêu), có banner báo. | Trận đấu |
 | UC06 | **Thắng/thua và nhận thưởng.** Thắng: nhận Vàng, chọn 1 trong 3 lá bài hoặc *Bỏ qua thẻ thưởng*, thắng Elite được thêm 1 Di vật, sau đó tự lưu và về bản đồ. Thua hoặc thắng Boss: bảng tổng kết (số tầng, quái đã hạ, bộ bài, điểm). | Kết quả |
@@ -69,7 +69,7 @@ Chạy từ thư mục gốc của repo. Có hai preset là `debug` và `release
 ```powershell
 cmake --preset debug                         # cấu hình (lần đầu tải raylib)
 cmake --build --preset debug                 # build game, test, balance_sim
-build\debug\bin\game_tests.exe               # 244 test case doctest
+build\debug\bin\game_tests.exe               # 249 test case doctest
 ctest --preset debug                         # hoặc chạy test qua CTest
 build\debug\bin\oop_game.exe                 # chạy game (bản debug có cửa sổ console)
 
@@ -116,7 +116,7 @@ OOP Game/
 │  │  ├─ effects/  ai/  statuses/  states/      các Strategy / State cụ thể
 │  │  └─ run/               RunSession, StageNode, Shop, TreasureEvent, RestSiteVisit, RewardService, ...
 │  └─ src/
-├─ infrastructure/          Game.Infrastructure (game::infra): đọc JSON, Factory, SaveManager, SettingsStore
+├─ infrastructure/          Game.Infrastructure (game::infra): đọc JSON, Factory, ISaveRepository ← SaveManager, SettingsStore
 ├─ presentation/
 │  ├─ app/                  game::app: scene stack, controller, StageFlow, BattleHUDView (không dùng raylib, có test)
 │  └─ raylib/               game::ui: GameApp, SceneLoader, scenes/, widgets/, RAII cho font/âm thanh -> oop_game.exe
@@ -141,7 +141,7 @@ Chiều phụ thuộc: `presentation/raylib` → `presentation/app` → `infrast
 | `data/cards.json` | 21 lá bài: chi phí 0–2, loại, độ hiếm, danh sách hiệu ứng của bản thường và bản "+". |
 | `data/enemies.json` | 6 loại quái: HP, các đòn (hiệu ứng + ý định) và AI (`sequence`, `weightedRandom`, `phased`). |
 | `data/relics.json`, `data/potions.json` | 8 Di vật (thời điểm kích hoạt + hiệu ứng), 6 bình thuốc. |
-| `data/stages.json` | 10 tầng: loại nút, quái, lựa chọn của rương, số hàng ở cửa hàng. |
+| `data/stages.json` | 10 tầng: loại nút, quái, lựa chọn của rương (kèm nhãn nút, vd. `"Nhận {value} Vàng"`), số hàng ở cửa hàng. |
 | `data/settings.default.json` | Âm lượng, tốc độ hiệu ứng mặc định và các tốc độ được phép. |
 
 - Trong `config.json`:
@@ -164,7 +164,7 @@ Chiều phụ thuộc: `presentation/raylib` → `presentation/app` → `infrast
 
 ## 8. Kiểm thử và cân bằng
 
-- **244 test case doctest** (`build\<preset>\bin\game_tests.exe`):
+- **249 test case doctest** (`build\<preset>\bin\game_tests.exe`):
   - `tests/core`: sát thương, trạng thái, hiệu ứng bài, chồng bài, AI, engine.
   - `tests/run`: tiến trình, cửa hàng, trạm nghỉ, thưởng, kho báu.
   - `tests/infra`: nạp JSON và các tệp lỗi trong `tests/fixtures`, factory, lưu/đọc save, settings.

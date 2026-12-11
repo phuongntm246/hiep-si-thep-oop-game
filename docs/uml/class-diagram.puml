@@ -164,6 +164,7 @@ RunSession *-- Player
 RunSession o-- "*" StageNode
 BattleHUDView ..|> ICombatObserver
 BattleHUDView --> CombatEngine
+BattleHUDView --> "0..1" Combatant
 CardFactory ..> Card
 SaveManager ..> RunSession
 CardFactory ..> CardVersion

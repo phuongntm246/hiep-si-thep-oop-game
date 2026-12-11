@@ -26,7 +26,6 @@ public:
 private:
     std::string id_;
     std::string name_;
-    IntentType type_;
     std::vector<std::unique_ptr<ICardEffect>> effects_;  // composition
     Intent intent_;
 };

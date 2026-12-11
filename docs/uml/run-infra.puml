@@ -89,11 +89,14 @@ package "Game.Infrastructure (game::infra)" {
   }
   class RunBundle
   class StageFactory
+  interface ISaveRepository {
+    +{abstract} probe() : SaveProbe
+    +{abstract} save(session : RunSession)
+    +{abstract} load(runs : RunFactory) : optional<RunBundle>
+    +{abstract} erase()
+  }
   class SaveManager {
-    +probe() : SaveProbe
-    +save(session : RunSession)
-    +load(runs : RunFactory) : optional<RunBundle>
-    +erase()
+    +readSnapshot() : optional<RunSnapshot>
   }
   class SettingsStore
   class GameSettings
@@ -141,6 +144,7 @@ RunFactory --> IPotionFactory
 RunFactory --> StageFactory
 RunBundle *-- "*" StageNode
 RunBundle *-- RunSession
+SaveManager ..|> ISaveRepository
 SettingsStore *-- GameSettings
 GameServices *-- EffectRegistry
 GameServices *-- AiRegistry
@@ -155,6 +159,9 @@ GameServices *-- RewardService
 GameServices *-- ShopGenerator
 GameServices *-- TreasureGenerator
 GameServices *-- ScoreCalculator
+ISaveRepository ..> RunSession
+ISaveRepository ..> RunBundle
+ISaveRepository ..> RunFactory
 SaveManager ..> IContentCatalog
 SaveManager ..> RunSession
 SaveManager ..> RunBundle

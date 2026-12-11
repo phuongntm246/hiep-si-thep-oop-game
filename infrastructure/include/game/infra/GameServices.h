@@ -27,13 +27,10 @@ public:
     GameServices& operator=(const GameServices&) = delete;
 
     const ContentDatabase& content() const noexcept { return *content_; }
-    const EffectRegistry& effects() const noexcept { return effects_; }
-    const AiRegistry& ais() const noexcept { return ais_; }
     const CardFactory& cards() const noexcept { return cards_; }
     const RelicFactory& relics() const noexcept { return relics_; }
     const PotionFactory& potions() const noexcept { return potions_; }
     const EnemyFactory& enemies() const noexcept { return enemies_; }
-    const StageFactory& stages() const noexcept { return stages_; }
     const RunFactory& runs() const noexcept { return runs_; }
     const core::RewardService& rewards() const noexcept { return rewards_; }
     const core::ShopGenerator& shops() const noexcept { return shops_; }

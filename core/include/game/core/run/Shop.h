@@ -17,9 +17,11 @@ enum class ShopResult { Ok, InvalidIndex, SoldOut, NotEnoughGold, PotionSlotsFul
                         DeckTooSmall };
 
 // Abstract shelf item (Polymorphism, OCP): each kind knows its display data, its own purchase precondition and
-// how to grant itself, so Shop::buy has no type switch and a new kind of goods is one subclass plus one
-// ShopGenerator line. Price and sold flag are the common state; only the owning Shop checks, grants and marks
-// sold (NVI: the hooks are private, Shop is a friend), so a view holding a const offer can never bypass buy().
+// how to grant itself, so Shop::buy has no type switch. A new kind of goods is one subclass, one ItemKind value
+// (its display category), one ShopGenerator line and one case in the shop view's style switch (-Werror=switch
+// makes a missing case a build error). Price and sold flag are the common state; only the owning Shop checks,
+// grants and marks sold (NVI: the hooks are private, Shop is a friend), so a view holding a const offer can
+// never bypass buy().
 class ShopOffer {
 public:
     virtual ~ShopOffer() = default;
@@ -56,7 +58,6 @@ public:
     const ShopOffer& offer(std::size_t index) const;  // throws std::out_of_range
     int removalPrice() const noexcept { return removalPrice_; }
     bool removalAvailable() const noexcept { return removalOffered_ && !removalUsed_; }
-    int minDeckSize() const noexcept { return minDeckSize_; }
 
     // Checks InvalidIndex -> SoldOut -> the offer's own precheck (e.g. PotionSlotsFull) -> NotEnoughGold,
     // then grants and pays.

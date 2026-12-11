@@ -92,6 +92,10 @@ void BattleHUDView::onTurnStarted(core::Side side, int turnNumber) {
     queue_.push(event(Kind::TurnStarted, side, turnNumber, kBannerSeconds));
 }
 
+void BattleHUDView::onDeckReshuffled() {
+    queue_.push(event(Kind::DeckReshuffled, core::Side::Player, 0, kToastSeconds));
+}
+
 void BattleHUDView::onCardPlayed(const core::Card& /*card*/) {
     queue_.push(event(Kind::CardPlayed, core::Side::Player, 0, kShortSeconds));
 }

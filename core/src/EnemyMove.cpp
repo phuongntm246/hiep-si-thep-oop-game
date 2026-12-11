@@ -11,9 +11,8 @@ namespace game::core {
 
 EnemyMove::EnemyMove(std::string id, std::string name, IntentType type,
                      std::vector<std::unique_ptr<ICardEffect>> effects)
-    : id_(std::move(id)), name_(std::move(name)), type_(type), effects_(std::move(effects)) {
+    : id_(std::move(id)), name_(std::move(name)), effects_(std::move(effects)), intent_(type) {
     detail::requireNonEmpty(effects_, "EnemyMove effects");
-    intent_ = Intent(type_);
     for (const auto& effect : effects_) effect->contributeToIntent(intent_);
 }
 

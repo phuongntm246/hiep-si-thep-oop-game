@@ -23,8 +23,11 @@ std::unique_ptr<core::IRandom> ActiveRun::stageRandom() const {
 }
 
 void ActiveRun::start(infra::RunBundle bundle) {
-    bundle_.reset();  // the old session goes before the new bundle arrives
-    bundle_.emplace(std::move(bundle));
+    if (bundle_) {
+        *bundle_ = std::move(bundle);  // RunBundle's move-assignment drops the old session before its nodes
+    } else {
+        bundle_.emplace(std::move(bundle));
+    }
 }
 
 std::optional<std::string> ActiveRun::takeSaveFailure() noexcept {

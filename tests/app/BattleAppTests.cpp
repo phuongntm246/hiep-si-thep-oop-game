@@ -9,6 +9,7 @@
 #include "game/app/BattleSession.h"
 #include "game/app/VisualEventQueue.h"
 #include "game/core/Card.h"
+#include "game/core/Commands.h"
 #include "game/core/Enemy.h"
 #include "game/core/Player.h"
 #include "game/core/Random.h"
@@ -230,6 +231,16 @@ TEST_CASE("BattleHUDView queues animations for engine events and detaches") {
     }
     b.drag(b.card(0), b.enemy());  // the HUD view is gone: no dangling observer
     CHECK(b.engine().player().currentEnergy() == 1);
+}
+
+TEST_CASE("BattleHUDView shows a reshuffle when the next turn draws from the discard pile (UC03 extend)") {
+    RunSetup setup = allStrikes();
+    setup.deck.erase(setup.deck.begin() + 5, setup.deck.end());  // the whole deck is the first hand: turn 2 must reshuffle the discard pile
+    InputBattle b(setup);
+    app::BattleHUDView hud(b.engine());
+    REQUIRE(b.engine().execute(core::EndTurnCommand{}) == core::CommandResult::Ok);
+    REQUIRE(b.engine().deck().size(core::Pile::Hand) == 5);
+    CHECK(hud.queue().contains(app::VisualEventQueue::Kind::DeckReshuffled, core::Side::Player));
 }
 
 TEST_CASE("BattleController victory waits for animations, then records it and opens Result") {

@@ -86,11 +86,14 @@ ShopLayout::ShopLayout(int cards, int potions, int relics, bool cardRemoval)
       relics_(detail::requireNonNegative(relics, "Shop relics")),
       cardRemoval_(cardRemoval) {}
 
-EventOptionSpec EventOptionSpec::gold(int amount) {
-    return EventOptionSpec(EventOptionKind::Gold, detail::requireNonNegative(amount, "Event gold"), RelicTier::Starter);
+EventOptionSpec EventOptionSpec::gold(int amount, std::string label) {
+    return EventOptionSpec(EventOptionKind::Gold, detail::requireNonNegative(amount, "Event gold"), RelicTier::Starter,
+                           requireText(std::move(label), "Event option label"));
 }
 
-EventOptionSpec EventOptionSpec::randomRelic(RelicTier tier) { return EventOptionSpec(EventOptionKind::RandomRelic, 0, tier); }
+EventOptionSpec EventOptionSpec::randomRelic(RelicTier tier, std::string label) {
+    return EventOptionSpec(EventOptionKind::RandomRelic, 0, tier, requireText(std::move(label), "Event option label"));
+}
 
 StageDefinition::StageDefinition(int index, NodeType type, std::string title, std::vector<std::string> enemyIds,
                                  std::optional<ShopLayout> shop, std::vector<EventOptionSpec> eventOptions)

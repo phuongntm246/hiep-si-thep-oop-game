@@ -311,8 +311,14 @@ private:
     static core::EventOptionSpec eventOption(const JsonValue& node) {
         const JsonValue typeNode = node.at("type");
         const std::string type = typeNode.text();
-        if (type == "gold") return build(node, [&] { return core::EventOptionSpec::gold(node.at("value").integer()); });
-        if (type == "randomRelic") return core::EventOptionSpec::randomRelic(node.at("tier").enumeration(kRelicTiers));
+        if (type == "gold") {
+            return build(node, [&] { return core::EventOptionSpec::gold(node.at("value").integer(), node.at("label").text()); });
+        }
+        if (type == "randomRelic") {
+            return build(node, [&] {
+                return core::EventOptionSpec::randomRelic(node.at("tier").enumeration(kRelicTiers), node.at("label").text());
+            });
+        }
         typeNode.fail("loại lựa chọn sự kiện không hợp lệ \"" + type + "\"");
     }
 

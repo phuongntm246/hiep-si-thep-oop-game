@@ -4,12 +4,14 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "game/app/ActiveRun.h"
 #include "game/app/AppServices.h"
 #include "game/app/SceneNavigator.h"
+#include "game/infra/save/ISaveRepository.h"
 #include "game/infra/save/SaveManager.h"
 #include "game/infra/save/SettingsStore.h"
 #include "run/RunTestSupport.h"
@@ -30,6 +32,32 @@ public:
     void resetTo(app::SceneId id) override { calls.push_back({"resetTo", id}); }
     void quit() override { calls.push_back({"quit", app::SceneId::MainMenu}); }
     std::vector<Call> calls;
+};
+
+// In-memory ISaveRepository (DIP seam of StageFlow / MainMenuController): no files; writes can be made to fail.
+class FakeSaveRepository final : public infra::ISaveRepository {
+public:
+    infra::SaveProbe probe() const override {
+        return stored ? infra::SaveProbe{infra::SaveStatus::Valid, {}} : infra::SaveProbe{infra::SaveStatus::Missing, "none"};
+    }
+    void save(const core::RunSession& session) const override {
+        ++writes;
+        if (failWrites) throw infra::SaveError("fake: write refused");
+        stored = session.toSnapshot();
+    }
+    std::optional<infra::RunBundle> load(const infra::RunFactory& runs) const override {
+        if (!stored) return std::nullopt;
+        return runs.restore(*stored);
+    }
+    void erase() const override {
+        ++writes;
+        if (failWrites) throw infra::SaveError("fake: erase refused");
+        stored.reset();
+    }
+
+    bool failWrites = false;
+    mutable int writes = 0;                          // save + erase attempts
+    mutable std::optional<core::RunSnapshot> stored;  // what a real repository would hold
 };
 
 // One application context over a temp dir: save.json and settings.json never touch the repo.

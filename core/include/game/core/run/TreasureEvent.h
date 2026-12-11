@@ -19,7 +19,7 @@ class TreasureEvent;
 class IEventOption {
 public:
     virtual ~IEventOption() = default;
-    virtual std::string label() const = 0;        // button text, e.g. "Nhận 50 Vàng"
+    virtual std::string label() const = 0;        // button text, from the stage data's label template
     virtual std::string description() const = 0;  // detail text (relic effect); may be empty
 
 private:
@@ -29,8 +29,7 @@ private:
 
 class GoldOption final : public IEventOption {
 public:
-    explicit GoldOption(int amount);  // amount >= 0
-    int amount() const noexcept { return amount_; }
+    GoldOption(int amount, std::string labelTemplate);  // amount >= 0; "{value}" is replaced by the amount
     std::string label() const override;
     std::string description() const override { return {}; }
 
@@ -38,11 +37,13 @@ private:
     void apply(RunSession& session) const override;
 
     int amount_;
+    std::string labelTemplate_;
 };
 
 class RelicOption final : public IEventOption {
 public:
-    RelicOption(const RelicDefinition& relic, const IRelicFactory& factory);  // both outlive the option
+    // relic and factory outlive the option; "{name}" in labelTemplate is replaced by the relic name.
+    RelicOption(const RelicDefinition& relic, const IRelicFactory& factory, std::string labelTemplate);
     const std::string& relicId() const noexcept { return relic_.id(); }
     std::string label() const override;
     std::string description() const override { return relic_.description(); }
@@ -52,6 +53,7 @@ private:
 
     const RelicDefinition& relic_;
     const IRelicFactory& factory_;
+    std::string labelTemplate_;
 };
 
 // A treasure event (UC08 stage 3): the options are revealed up front and exactly one can be taken.

@@ -4,7 +4,7 @@
 #include <stdexcept>
 
 #include "game/app/UiText.h"
-#include "game/infra/save/SaveManager.h"
+#include "game/infra/save/ISaveRepository.h"
 
 namespace game::app {
 

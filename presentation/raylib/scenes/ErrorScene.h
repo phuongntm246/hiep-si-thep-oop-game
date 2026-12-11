@@ -1,10 +1,10 @@
 #pragma once
 
 #include "ResourceCache.h"
+#include "scenes/UiScene.h"
 #include "widgets/Button.h"
 
 #include <game/app/ISceneFactory.h>
-#include <game/app/Scene.h>
 
 #include <string>
 
@@ -12,7 +12,7 @@ namespace game::ui {
 
 // Fatal start-up screen (F1.3.3): the data files could not be loaded, so no run can start. Shows which file
 // and JSON value are wrong; the only action is "Thoát".
-class ErrorScene final : public app::Scene {
+class ErrorScene final : public UiScene {
 public:
     ErrorScene(app::SceneNavigator& nav, const ResourceCache& res, std::string details);
 
@@ -21,7 +21,6 @@ public:
     void draw() const override;
 
 private:
-    const ResourceCache& res_;
     std::string details_;
     Button quit_;
 };

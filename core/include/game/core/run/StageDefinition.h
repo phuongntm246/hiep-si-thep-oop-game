@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "game/core/run/ItemDefinitions.h"
@@ -28,22 +29,26 @@ private:
 
 enum class EventOptionKind { Gold, RandomRelic };
 
-// One choice offered by a treasure event, before it is resolved against the run.
+// One choice offered by a treasure event, before it is resolved against the run. The button label is data
+// (stages.json), a template with "{value}" (gold amount) or "{name}" (relic name); core holds no UI text.
 class EventOptionSpec final {
 public:
-    static EventOptionSpec gold(int amount);           // amount >= 0
-    static EventOptionSpec randomRelic(RelicTier tier);
+    static EventOptionSpec gold(int amount, std::string label);  // amount >= 0; label non-empty
+    static EventOptionSpec randomRelic(RelicTier tier, std::string label);
 
     EventOptionKind kind() const noexcept { return kind_; }
     int amount() const noexcept { return amount_; }
     RelicTier relicTier() const noexcept { return tier_; }
+    const std::string& label() const noexcept { return label_; }
 
 private:
-    EventOptionSpec(EventOptionKind kind, int amount, RelicTier tier) noexcept : kind_(kind), amount_(amount), tier_(tier) {}
+    EventOptionSpec(EventOptionKind kind, int amount, RelicTier tier, std::string label) noexcept
+        : kind_(kind), amount_(amount), tier_(tier), label_(std::move(label)) {}
 
     EventOptionKind kind_;
     int amount_;
     RelicTier tier_;
+    std::string label_;
 };
 
 // Data record for one map stage (stages.json). Invariants: index >= 1; enemies non-empty exactly for

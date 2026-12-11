@@ -19,7 +19,6 @@ public:
     RaylibWindow(const RaylibWindow&) = delete;
     RaylibWindow& operator=(const RaylibWindow&) = delete;
 
-    bool ready() const { return IsWindowReady(); }
     bool closeRequested() const { return WindowShouldClose(); }
 };
 

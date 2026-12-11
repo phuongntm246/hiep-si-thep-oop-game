@@ -186,8 +186,8 @@ TEST_CASE("PauseController quit to menu keeps the last auto-save") {
 
 TEST_CASE("StageFlow keeps playing and reports a notice when save.json cannot be written") {
     AppFixture f;
-    writeFile(f.dir / "blocker", "a file, so blocker/save.json can never be created");
-    const infra::SaveManager broken(f.dir / "blocker" / "save.json", services().content());
+    FakeSaveRepository broken;
+    broken.failWrites = true;
     app::StageFlow flow(f.run, broken, f.nav);
 
     CHECK_NOTHROW(flow.startRun(services().runs().newRun(777)));
@@ -201,6 +201,29 @@ TEST_CASE("StageFlow keeps playing and reports a notice when save.json cannot be
     CHECK(f.nav.calls.back() == Call{"replace", SceneId::Map});
     app::MapController map(f.run, f.nav);
     CHECK(map.takeSaveFailure() == std::optional<std::string>(app::text::kSaveFailed));
+}
+
+TEST_CASE("MainMenuController and StageFlow work over any ISaveRepository (in-memory fake)") {
+    AppFixture f;
+    FakeSaveRepository repo;
+    app::AppServices services{f.app.game, repo, f.app.settingsStore, f.app.settings, f.app.newSeed};
+    {
+        app::MainMenuController menu(services, f.run, f.nav);
+        menu.refresh();
+        CHECK_FALSE(menu.canContinue());
+        menu.newRun();  // auto-saves through the port
+    }
+    CHECK(repo.writes == 1);
+    REQUIRE(repo.stored);
+    CHECK(repo.stored->currentStage() == 1);
+    CHECK_FALSE(f.saves.probe().status == infra::SaveStatus::Valid);  // save.json untouched
+
+    app::MainMenuController menu(services, f.run, f.nav);
+    menu.refresh();
+    CHECK(menu.canContinue());
+    menu.continueRun();
+    REQUIRE(f.run.has());
+    CHECK(f.run.session().currentStage() == 1);
 }
 
 TEST_CASE("MainMenuController shows a save failure left by the last run") {
