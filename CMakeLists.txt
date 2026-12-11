@@ -26,8 +26,8 @@ if(GAME_BUILD_TESTS)
   enable_testing()
 endif()
 
-# Layers, one-way dependencies: presentation -> infrastructure -> core.
-foreach(layer core infrastructure presentation tests)
+# Layers, one-way dependencies: presentation -> infrastructure -> core. tools/ = developer executables.
+foreach(layer core infrastructure presentation tests tools)
   if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${layer}/CMakeLists.txt)
     add_subdirectory(${layer})
   endif()
