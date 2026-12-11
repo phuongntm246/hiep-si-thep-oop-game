@@ -15,7 +15,7 @@ namespace game::ui {
 namespace theme {
 inline constexpr Color background{18, 20, 30, 255};
 inline constexpr Color backgroundTop{34, 30, 52, 255};
-inline constexpr Color panel{36, 38, 56, 235};
+inline constexpr Color panel{36, 38, 56, 255};  // opaque: a dialog stacked on another must hide it
 inline constexpr Color panelBorder{92, 96, 140, 255};
 inline constexpr Color text{236, 232, 220, 255};
 inline constexpr Color textDim{150, 150, 165, 255};

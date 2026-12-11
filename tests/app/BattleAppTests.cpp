@@ -287,3 +287,47 @@ TEST_CASE("BattleController ESC opens Pause unless a drag is cancelled") {
     battle.handleInput(esc);
     CHECK(f.nav.calls == std::vector<RecordingNavigator::Call>{{"push", app::SceneId::Pause}});
 }
+
+TEST_CASE("VisualEventQueue reports HP changes still queued behind the current animation") {
+    using Kind = app::VisualEventQueue::Kind;
+    app::VisualEventQueue q;
+    q.push({Kind::Damage, core::Side::Enemy, 0, 6, 0.5f});
+    q.push({Kind::Damage, core::Side::Enemy, 0, 4, 0.5f});
+    q.push({Kind::Heal, core::Side::Player, 0, 3, 0.5f});
+    q.push({Kind::Damage, core::Side::Enemy, 1, 2, 0.5f});
+    q.push({Kind::EnemyDefeated, core::Side::Enemy, 0, 0, 0.5f});
+    CHECK(q.pendingHpLoss(core::Side::Enemy, 0) == 4);  // the current 6 is already shown
+    CHECK(q.pendingHpLoss(core::Side::Enemy, 1) == 2);
+    CHECK(q.pendingHpLoss(core::Side::Player, 0) == -3);
+    CHECK(q.hasPending(Kind::EnemyDefeated, core::Side::Enemy, 0));
+    CHECK_FALSE(q.hasPending(Kind::EnemyDefeated, core::Side::Enemy, 1));
+    q.update(0.5f, 1.0f);
+    CHECK(q.pendingHpLoss(core::Side::Enemy, 0) == 0);
+}
+
+TEST_CASE("BattleHUDView remembers that the boss entered phase 2") {
+    RunSetup setup = allStrikes();
+    setup.stage = 10;
+    InputBattle b(setup);
+    app::BattleHUDView hud(b.engine());
+    CHECK(hud.enemyPhase(0) == 1);
+    InputSnapshot endTurn;
+    endTurn.endTurnKey = true;
+    for (int turn = 0; turn < 30 && hud.enemyPhase(0) == 1 && !b.engine().outcome(); ++turn) {
+        while (b.engine().canPlay(0)) b.drag(b.card(0), b.enemy());
+        b.input.handle(endTurn, false);
+    }
+    CHECK(hud.enemyPhase(0) == 2);
+    CHECK(b.engine().enemy(0).currentHp() <= 75);
+}
+
+TEST_CASE("BattleController describes the potion in each slot") {
+    AppFixture f;
+    f.startAt(allStrikes());
+    app::BattleController battle(f.app, f.run, f.nav);
+    battle.start();
+    REQUIRE(battle.potionDefinition(0) != nullptr);
+    CHECK(battle.potionDefinition(0)->id() == "fire_potion");
+    CHECK_FALSE(battle.potionDefinition(0)->description().empty());
+    CHECK(battle.potionDefinition(1) == nullptr);
+}

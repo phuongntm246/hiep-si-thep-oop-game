@@ -34,6 +34,32 @@ float VisualEventQueue::progress() const noexcept {
     return std::min(1.0f, elapsed_ / events_.front().duration);
 }
 
+namespace {
+
+bool concerns(const VisualEventQueue::VisualEvent& event, core::Side side, std::size_t enemyIndex) noexcept {
+    return event.side == side && (side == core::Side::Player || event.enemyIndex == enemyIndex);
+}
+
+}  // namespace
+
+int VisualEventQueue::pendingHpLoss(core::Side side, std::size_t enemyIndex) const noexcept {
+    int loss = 0;
+    for (std::size_t i = 1; i < events_.size(); ++i) {
+        const VisualEvent& event = events_[i];
+        if (!concerns(event, side, enemyIndex)) continue;
+        if (event.kind == Kind::Damage) loss += event.amount;
+        else if (event.kind == Kind::Heal) loss -= event.amount;
+    }
+    return loss;
+}
+
+bool VisualEventQueue::hasPending(Kind kind, core::Side side, std::size_t enemyIndex) const noexcept {
+    for (std::size_t i = 1; i < events_.size(); ++i) {
+        if (events_[i].kind == kind && concerns(events_[i], side, enemyIndex)) return true;
+    }
+    return false;
+}
+
 void VisualEventQueue::clear() noexcept {
     events_.clear();
     elapsed_ = 0.0f;

@@ -48,7 +48,15 @@ void BattleHUDView::onPotionUsed(const core::Potion& /*potion*/) {
 }
 
 void BattleHUDView::onEnemyPhaseChanged(const core::Enemy& enemy, int phase) {
+    for (std::size_t i = 0; i < engine_.enemyCount(); ++i) {
+        if (&engine_.enemy(i) == &enemy) phases_[i] = phase;
+    }
     pushFor(enemy, Kind::BossPhase, phase, kBannerSeconds);
+}
+
+int BattleHUDView::enemyPhase(std::size_t enemyIndex) const {
+    const auto it = phases_.find(enemyIndex);
+    return it == phases_.end() ? 1 : it->second;
 }
 
 void BattleHUDView::onEnemyDefeated(const core::Enemy& enemy) { pushFor(enemy, Kind::EnemyDefeated, 0, kHitSeconds); }

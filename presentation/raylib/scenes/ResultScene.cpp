@@ -32,6 +32,9 @@ ResultScene::ResultScene(app::SceneNavigator& nav, const SceneContext& ctx)
 void ResultScene::onEnter() {
     if (controller_.mode() == app::RewardController::Mode::Summary) {
         res().play(controller_.summary().won() ? Sfx::Victory : Sfx::Defeat);
+    } else if (controller_.cardChoices().empty()) {
+        // The boss reward offers no card: no Skip button, so centre the single "Tiếp tục".
+        confirm_.setBounds(app::Rect{app::kScreenWidth / 2.0f - 135.0f, 620.0f, 270.0f, 56.0f});
     }
 }
 
@@ -89,9 +92,11 @@ void ResultScene::drawReward() const {
                        theme::text);
     draw::textCentered(res(), FontRole::Body, "+" + std::to_string(reward.gold()) + " " + app::text::kGold,
                        Vector2{app::kScreenWidth / 2.0f, 192.0f}, theme::gold);
-    if (const auto relic = controller_.relicName()) {
-        draw::textCentered(res(), FontRole::Body, std::string(app::text::kRelic) + ": " + *relic,
-                           Vector2{app::kScreenWidth / 2.0f, 228.0f}, theme::accent);
+    if (const core::RelicDefinition* relic = controller_.relic()) {
+        draw::textCentered(res(), FontRole::Body, std::string(app::text::kRelic) + ": " + relic->name(),
+                           Vector2{app::kScreenWidth / 2.0f, 220.0f}, theme::accent);
+        draw::textCentered(res(), FontRole::Small, relic->description(), Vector2{app::kScreenWidth / 2.0f, 244.0f},
+                           theme::textDim);
     }
 
     const auto& choices = controller_.cardChoices();

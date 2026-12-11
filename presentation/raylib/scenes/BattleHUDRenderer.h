@@ -36,7 +36,7 @@ private:
     void drawEnemies() const;
     void drawIntent(std::size_t enemyIndex, const app::Rect& box) const;
     void drawStatuses(const core::Combatant& who, Vector2 topLeft) const;
-    void drawHealth(const core::Combatant& who, const app::Rect& box) const;
+    void drawHealth(const core::Combatant& who, const app::Rect& box, int hp) const;
     void drawPilesAndEnergy() const;
     void drawEndTurn() const;
     void drawHand() const;
@@ -46,6 +46,7 @@ private:
 
     Vector2 shakeFor(core::Side side, std::size_t enemyIndex) const;  // current Damage event offset
     Vector2 anchorFor(core::Side side, std::size_t enemyIndex) const;
+    int shownHp(const core::Combatant& who, core::Side side, std::size_t enemyIndex) const;  // HP the animations reached
 
     const app::BattleController& battle_;  // association: the scene owns both
     const ResourceCache& res_;

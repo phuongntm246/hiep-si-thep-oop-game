@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
-#include <string>
 #include <vector>
 
 #include "game/app/ActiveRun.h"
@@ -11,6 +10,7 @@
 #include "game/app/SceneNavigator.h"
 #include "game/app/StageFlow.h"
 #include "game/core/Card.h"
+#include "game/core/run/ItemDefinitions.h"
 #include "game/core/run/RewardService.h"
 #include "game/core/run/ScoreCalculator.h"
 
@@ -28,7 +28,7 @@ public:
     // ---- Reward mode (precondition: mode() == Reward) ----
     const core::CombatReward& reward() const;
     const std::vector<std::unique_ptr<core::Card>>& cardChoices() const noexcept { return choices_; }  // previews
-    std::optional<std::string> relicName() const;  // Elite reward
+    const core::RelicDefinition* relic() const;  // Elite reward (name + description); nullptr when none
     void chooseCard(std::size_t index);            // out of range: ignored
     void skipCard();  // "Bỏ qua thẻ thưởng" (UC06 alt): no card, gold/relic still claimed, stage completed
     std::optional<std::size_t> chosen() const noexcept { return chosen_; }

@@ -31,6 +31,12 @@ public:
     void clear() noexcept;
     // Number of events that have become current() so far (lets the HUD start a sound once per animation).
     std::uint64_t startedCount() const noexcept { return started_; }
+    // The game state is resolved before its animations play, so the HUD subtracts what is still queued behind the
+    // current event to show the value the player has "seen" so far.
+    // HP still to be lost by that combatant in the events after current() (Damage minus Heal; negative = net heal).
+    int pendingHpLoss(core::Side side, std::size_t enemyIndex) const noexcept;
+    // True if an event of this kind for that combatant is queued after current().
+    bool hasPending(Kind kind, core::Side side, std::size_t enemyIndex) const noexcept;
 
 private:
     void pop() noexcept;

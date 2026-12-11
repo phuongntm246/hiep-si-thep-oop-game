@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <memory>
 #include <optional>
 
@@ -12,6 +13,7 @@
 #include "game/app/InputSnapshot.h"
 #include "game/app/SceneNavigator.h"
 #include "game/app/StageFlow.h"
+#include "game/core/run/ItemDefinitions.h"
 
 namespace game::app {
 
@@ -31,6 +33,8 @@ public:
     const core::CombatEngine& engine() const noexcept { return battle_->engine(); }
     const BattleLayout& layout() const noexcept { return layout_; }
     const BattleHUDView& hudView() const noexcept { return *hudView_; }
+    // Data record (name + description) of the potion in that slot, for the tooltip; nullptr for an empty slot.
+    const core::PotionDefinition* potionDefinition(std::size_t slot) const;
     const BattleInputController& input() const noexcept { return input_; }
     const core::Player& player() const noexcept { return battle_->engine().player(); }
 

@@ -2,6 +2,7 @@
 
 #include "FileBytes.h"
 
+#include <initializer_list>
 #include <stdexcept>
 #include <utility>
 
@@ -17,14 +18,21 @@ void appendRange(std::vector<int>& out, int first, int last) {
 
 }  // namespace
 
+// Exactly the glyphs Vietnamese UI text needs (all present in Be Vietnam Pro, so raylib reports none missing):
+// ASCII, Latin-1, the Vietnamese letters outside Latin-1, the Latin Extended Additional block and a few
+// typographic marks (dashes, quotes, bullet, ellipsis, minus sign).
 std::vector<int> vietnameseCodepoints() {
     std::vector<int> cps;
     appendRange(cps, 0x0020, 0x007E);
-    appendRange(cps, 0x00A0, 0x017F);
-    appendRange(cps, 0x01A0, 0x01B0);
-    appendRange(cps, 0x0300, 0x0323);  // combining marks, in case a string slips through un-normalised
+    appendRange(cps, 0x00A0, 0x00FF);
+    for (const int cp : {0x0102, 0x0103, 0x0110, 0x0111, 0x0128, 0x0129, 0x0168, 0x0169, 0x01A0, 0x01A1, 0x01AF,
+                         0x01B0}) {
+        cps.push_back(cp);
+    }
     appendRange(cps, 0x1EA0, 0x1EF9);
-    appendRange(cps, 0x2010, 0x2026);
+    for (const int cp : {0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026, 0x2212}) {
+        cps.push_back(cp);
+    }
     return cps;
 }
 

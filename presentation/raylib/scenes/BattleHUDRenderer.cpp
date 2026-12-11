@@ -152,11 +152,26 @@ void BattleHUDRenderer::drawTopBar() const {
     const core::CombatEngine& engine = battle_.engine();
     DrawRectangle(0, 0, static_cast<int>(app::kScreenWidth), 48, Color{12, 12, 20, 230});
     DrawLine(0, 48, static_cast<int>(app::kScreenWidth), 48, theme::panelBorder);
-    const bool playerTurn = engine.phase() == core::BattlePhase::PlayerTurn;
-    draw::text(res_, FontRole::Body,
-               std::string(playerTurn ? app::text::kPlayerTurn : app::text::kEnemyTurn) + " — lượt " +
-                   std::to_string(engine.turnCount()),
-               Vector2{16, 12}, playerTurn ? theme::gold : theme::bad);
+    std::string turnLabel;
+    Color turnColor = theme::gold;
+    switch (engine.phase()) {
+        case core::BattlePhase::Victory:
+            turnLabel = app::text::kVictory;
+            break;
+        case core::BattlePhase::Defeat:
+            turnLabel = app::text::kDefeat;
+            turnColor = theme::bad;
+            break;
+        case core::BattlePhase::PlayerTurn:
+        case core::BattlePhase::NotStarted:
+            turnLabel = std::string(app::text::kPlayerTurn) + " — lượt " + std::to_string(engine.turnCount());
+            break;
+        case core::BattlePhase::EnemyTurn:
+            turnLabel = std::string(app::text::kEnemyTurn) + " — lượt " + std::to_string(engine.turnCount());
+            turnColor = theme::bad;
+            break;
+    }
+    draw::text(res_, FontRole::Body, turnLabel, Vector2{16, 12}, turnColor);
     const core::Player& player = engine.player();
     draw::text(res_, FontRole::Body, std::string(app::text::kGold) + ": " + std::to_string(player.gold()),
                Vector2{330, 12}, theme::gold);
@@ -184,8 +199,10 @@ void BattleHUDRenderer::drawPotions() const {
         DrawRectangleRounded(draw::rl(r), 0.25f, 6, Color{30, 30, 44, 255});
         DrawRectangleRoundedLinesEx(draw::rl(r), 0.25f, 6, targeting ? 3.0f : 1.5f,
                                     targeting ? theme::gold : theme::panelBorder);
-        if (player.potionAt(slot) != nullptr) {
-            const Color liquid = engine.canUsePotions() ? theme::good : theme::textDim;
+        if (const core::Potion* potion = player.potionAt(slot)) {
+            // Offensive potions (aimed at enemies) red, the rest green; grey outside the player's turn.
+            const Color kind = potion->targeting() == core::Targeting::Self ? theme::good : theme::bad;
+            const Color liquid = engine.canUsePotions() ? kind : theme::textDim;
             const Vector2 c{r.x + r.width / 2.0f, r.y + r.height / 2.0f + 5.0f};
             DrawCircleV(c, 14.0f, liquid);
             DrawRectangleV(Vector2{c.x - 5, c.y - 24}, Vector2{10, 12}, liquid);
@@ -194,10 +211,10 @@ void BattleHUDRenderer::drawPotions() const {
     }
 }
 
-void BattleHUDRenderer::drawHealth(const core::Combatant& who, const app::Rect& box) const {
+void BattleHUDRenderer::drawHealth(const core::Combatant& who, const app::Rect& box, int hp) const {
     const app::Rect bar{box.x + 10.0f, box.y + box.height + 8.0f, box.width - 20.0f, 20.0f};
-    draw::bar(bar, who.currentHp(), who.maxHp(), theme::hp, theme::hpBack);
-    draw::textInBox(res_, FontRole::Small, std::to_string(who.currentHp()) + "/" + std::to_string(who.maxHp()), bar,
+    draw::bar(bar, hp, who.maxHp(), theme::hp, theme::hpBack);
+    draw::textInBox(res_, FontRole::Small, std::to_string(hp) + "/" + std::to_string(who.maxHp()), bar,
                     theme::text);
     if (who.block() > 0) {
         const Vector2 c{bar.x - 2.0f, bar.y + 8.0f};
@@ -207,6 +224,12 @@ void BattleHUDRenderer::drawHealth(const core::Combatant& who, const app::Rect& 
     draw::textCentered(res_, FontRole::Body, who.name(), Vector2{box.x + box.width / 2.0f, bar.y + 36.0f},
                        theme::text);
     drawStatuses(who, Vector2{box.x + 6.0f, bar.y + 52.0f});
+}
+
+int BattleHUDRenderer::shownHp(const core::Combatant& who, core::Side side, std::size_t enemyIndex) const {
+    // The engine has already resolved the turn; add back the damage whose animation has not played yet.
+    const int hp = who.currentHp() + battle_.hudView().queue().pendingHpLoss(side, enemyIndex);
+    return std::clamp(hp, 0, who.maxHp());
 }
 
 void BattleHUDRenderer::drawStatuses(const core::Combatant& who, Vector2 topLeft) const {
@@ -237,7 +260,7 @@ void BattleHUDRenderer::drawPlayer() const {
     DrawLineEx(Vector2{cx + 40, base - 60 + bob}, Vector2{cx + 80, base - 170 + bob}, 6.0f, Color{210, 215, 230, 255});
     DrawLineEx(Vector2{cx + 28, base - 74 + bob}, Vector2{cx + 56, base - 62 + bob}, 6.0f, theme::gold);
     drawShield(Vector2{cx - 46, base - 90 + bob}, 22.0f, Color{120, 60, 60, 255});
-    drawHealth(player, r);
+    drawHealth(player, r, shownHp(player, core::Side::Player, 0));
 }
 
 void BattleHUDRenderer::drawIntent(std::size_t enemyIndex, const app::Rect& box) const {
@@ -277,7 +300,9 @@ void BattleHUDRenderer::drawEnemies() const {
         const core::Enemy& enemy = engine.enemy(i);
         const bool dying = event != nullptr && event->kind == Kind::EnemyDefeated && event->side == core::Side::Enemy &&
                            event->enemyIndex == i;
-        if (!enemy.isAlive() && !dying) {
+        // A defeated enemy stays on screen until its defeat animation has played.
+        const bool defeatQueued = queue.hasPending(Kind::EnemyDefeated, core::Side::Enemy, i);
+        if (!enemy.isAlive() && !dying && !defeatQueued) {
             continue;
         }
         const float alpha = dying ? 1.0f - queue.progress() : 1.0f;
@@ -287,14 +312,20 @@ void BattleHUDRenderer::drawEnemies() const {
         const float cx = r.x + r.width / 2.0f + shake.x;
         const float base = r.y + r.height;
         const float squash = 4.0f * std::sin(time_ * 3.0f + static_cast<float>(i));
+        const bool enraged = battle_.hudView().enemyPhase(i) >= 2 &&
+                             !queue.hasPending(Kind::BossPhase, core::Side::Enemy, i);
+        if (enraged) {
+            DrawCircleV(Vector2{cx, base - 60}, 92.0f + 6.0f * std::sin(time_ * 5.0f),
+                        Fade(theme::bad, (0.22f + 0.08f * std::sin(time_ * 5.0f)) * alpha));
+        }
         DrawEllipse(static_cast<int>(cx), static_cast<int>(base), 70, 12, Fade(BLACK, 0.35f * alpha));
         const Color body = Fade(enemyColor(enemy.id()), alpha);
         DrawEllipse(static_cast<int>(cx), static_cast<int>(base - 60 - squash / 2), 66 + squash,
                     70 - squash, body);
         DrawCircleV(Vector2{cx - 20, base - 80}, 10, Fade(RAYWHITE, alpha));
         DrawCircleV(Vector2{cx + 20, base - 80}, 10, Fade(RAYWHITE, alpha));
-        DrawCircleV(Vector2{cx - 18, base - 78}, 5, Fade(BLACK, alpha));
-        DrawCircleV(Vector2{cx + 22, base - 78}, 5, Fade(BLACK, alpha));
+        DrawCircleV(Vector2{cx - 18, base - 78}, 5, Fade(enraged ? theme::bad : BLACK, alpha));
+        DrawCircleV(Vector2{cx + 22, base - 78}, 5, Fade(enraged ? theme::bad : BLACK, alpha));
         DrawLineEx(Vector2{cx - 30, base - 96}, Vector2{cx - 10, base - 90}, 4.0f, Fade(BLACK, alpha));
         DrawLineEx(Vector2{cx + 30, base - 96}, Vector2{cx + 10, base - 90}, 4.0f, Fade(BLACK, alpha));
         if (hovered) {
@@ -302,7 +333,16 @@ void BattleHUDRenderer::drawEnemies() const {
         }
         if (enemy.isAlive()) {
             drawIntent(i, r);
-            drawHealth(enemy, r);
+        }
+        if (!dying) {
+            drawHealth(enemy, r, shownHp(enemy, core::Side::Enemy, i));
+        }
+        if (enraged && enemy.isAlive()) {
+            const float w = draw::measure(res_, FontRole::Small, app::text::kBossPhase2).x + 18.0f;
+            const Rectangle chip{r.x + r.width / 2.0f - w / 2.0f, base + 90.0f, w, 24.0f};
+            DrawRectangleRounded(chip, 0.5f, 6, theme::bad);
+            draw::textCentered(res_, FontRole::Small, app::text::kBossPhase2,
+                               Vector2{chip.x + w / 2.0f, chip.y + 12.0f}, theme::text);
         }
     }
 }
@@ -519,6 +559,14 @@ void BattleHUDRenderer::drawTooltip() const {
         const core::Potion* potion = engine.player().potionAt(slot);
         if (potion != nullptr && battle_.layout().potionSlot(slot).contains(mouse_)) {
             tip = potion->name();
+            if (const core::PotionDefinition* definition = battle_.potionDefinition(slot)) {
+                tip += "\n" + definition->description();
+            }
+            if (engine.canUsePotions()) {
+                tip += std::string("\n") + (potion->targeting() == core::Targeting::SingleEnemy
+                                                ? app::text::kPotionTargetHint
+                                                : app::text::kPotionUseHint);
+            }
         }
     }
     if (tip.empty()) {

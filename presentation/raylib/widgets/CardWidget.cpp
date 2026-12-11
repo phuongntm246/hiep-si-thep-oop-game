@@ -41,8 +41,8 @@ void CardWidget::draw(const ResourceCache& res) const {
     const Color outline = highlighted_ ? theme::gold : (hovered_ ? theme::text : Color{0, 0, 0, 150});
     DrawRectangleRoundedLinesEx(r, 0.1f, 8, highlighted_ ? 4.0f : 2.0f, outline);
 
-    // Title (green when upgraded), cost orb, type label, description.
-    const Color titleColor = card_->isUpgraded() ? theme::good : theme::text;
+    // Title (pale green when upgraded, readable on red and blue frames), cost orb, type label, description.
+    const Color titleColor = card_->isUpgraded() ? Color{180, 255, 170, 255} : theme::text;
     draw::textInBox(res, FontRole::Small, card_->title(), app::Rect{b.x + 22, b.y + 3, b.width - 26, 24}, titleColor);
     const Vector2 orb{r.x + 12, r.y + 12};
     DrawCircleV(orb, 15.0f, Color{30, 30, 40, 255});

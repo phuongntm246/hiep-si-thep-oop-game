@@ -258,7 +258,8 @@ TEST_CASE("RewardController Elite reward adds relic") {
     winAt(f, 6);
     app::RewardController reward(f.app, f.run, f.nav);
     REQUIRE(reward.reward().relicId());
-    CHECK(reward.relicName());
+    REQUIRE(reward.relic() != nullptr);
+    CHECK(reward.relic()->id() == *reward.reward().relicId());
     const std::size_t relics = f.run.session().player().relicCount();
     reward.confirm();
     CHECK(f.run.session().player().relicCount() == relics + 1);

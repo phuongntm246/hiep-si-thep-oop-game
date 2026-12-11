@@ -20,9 +20,9 @@ const core::CombatReward& RewardController::reward() const {
     return *reward_;
 }
 
-std::optional<std::string> RewardController::relicName() const {
-    if (!reward_ || !reward_->relicId()) return std::nullopt;
-    return services_.game.content().relic(*reward_->relicId()).name();
+const core::RelicDefinition* RewardController::relic() const {
+    if (!reward_ || !reward_->relicId()) return nullptr;
+    return &services_.game.content().relic(*reward_->relicId());
 }
 
 void RewardController::chooseCard(std::size_t index) {

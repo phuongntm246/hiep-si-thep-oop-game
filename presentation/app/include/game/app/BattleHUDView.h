@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <map>
 #include <optional>
 
 #include "game/app/VisualEventQueue.h"
@@ -23,6 +24,9 @@ public:
     const VisualEventQueue& queue() const noexcept { return queue_; }
     std::optional<core::BattleOutcome> ended() const noexcept { return ended_; }
 
+    // Phase announced by onEnemyPhaseChanged for the enemy at that index (1 until a phase change is reported).
+    int enemyPhase(std::size_t enemyIndex) const;
+
     void onHpChanged(const core::Combatant& who, int oldHp, int newHp) override;
     void onBlockChanged(const core::Combatant& who, int newBlock) override;
     void onStatusesChanged(const core::Combatant& who) override;
@@ -44,6 +48,7 @@ private:
     core::CombatEngine& engine_;  // association; outlives the view
     VisualEventQueue queue_;      // composition
     std::optional<core::BattleOutcome> ended_;
+    std::map<std::size_t, int> phases_;  // enemy index -> announced phase
 };
 
 }  // namespace game::app

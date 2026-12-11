@@ -42,7 +42,7 @@ void DeckViewScene::handleInput(const app::InputSnapshot& input) {
 void DeckViewScene::update(float /*dtSeconds*/) {}
 
 void DeckViewScene::draw() const {
-    draw::shadeScreen(Color{8, 8, 14, 225});
+    draw::shadeScreen(Color{8, 8, 14, 248});  // nearly opaque: the screen underneath must not bleed through
     const std::size_t count = run_.has() ? run_.session().player().deckSize() : 0;
     draw::textCentered(res(), FontRole::Heading, std::string(app::text::kDeck) + " (" + std::to_string(count) + ")",
                        Vector2{app::kScreenWidth / 2.0f, 70.0f}, theme::gold);

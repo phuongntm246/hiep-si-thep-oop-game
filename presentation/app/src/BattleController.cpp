@@ -1,5 +1,8 @@
 #include "game/app/BattleController.h"
 
+#include "game/core/Player.h"
+#include "game/core/Potion.h"
+
 namespace game::app {
 
 BattleController::BattleController(AppServices& services, ActiveRun& run, SceneNavigator& nav)
@@ -30,6 +33,11 @@ std::optional<core::CommandResult> BattleController::takeRejection() noexcept {
     const auto rejection = input_.lastRejection();
     input_.clearRejection();
     return rejection;
+}
+
+const core::PotionDefinition* BattleController::potionDefinition(std::size_t slot) const {
+    const core::Potion* potion = battle_->engine().player().potionAt(slot);
+    return potion == nullptr ? nullptr : &services_.game.content().potion(potion->id());
 }
 
 void BattleController::update(float dtSeconds) {
