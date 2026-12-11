@@ -29,10 +29,11 @@ void OfferTile::draw(const ResourceCache& res) const {
     draw::wrapped(res, FontRole::Small, content_.description, app::Rect{b.x + 12, b.y + 66, b.width - 24, b.height - 100},
                   theme::textDim, false);
     const std::string price = std::to_string(content_.price) + " " + app::text::kGold;
-    draw::text(res, FontRole::Body, price, Vector2{b.x + 12, b.y + b.height - 34}, theme::gold);
+    draw::text(res, FontRole::Body, price, Vector2{b.x + 12, b.y + b.height - 34},
+               content_.affordable || content_.sold ? theme::gold : theme::bad);
     if (content_.sold) {
         DrawRectangleRounded(draw::rl(b), 0.08f, 8, Color{0, 0, 0, 150});
-        draw::textInBox(res, FontRole::Heading, app::text::kSold, b, theme::bad);
+        draw::textInBox(res, FontRole::Heading, content_.soldLabel, b, theme::bad);
     }
 }
 

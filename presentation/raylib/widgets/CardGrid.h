@@ -22,6 +22,8 @@ public:
     void draw(const ResourceCache& res) const override;
     bool handle(const app::InputSnapshot& input) override;
     std::optional<std::size_t> takeClicked() noexcept;  // index into the vector given to setCards
+    std::optional<std::size_t> hovered() const noexcept { return hovered_; }  // same indexing as takeClicked()
+    std::optional<app::Rect> hoveredCell() const noexcept;                    // screen rect of the hovered card
 
 private:
     std::size_t perPage() const noexcept;

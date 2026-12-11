@@ -50,7 +50,7 @@ Sơ đồ lớp tương ứng nằm trong `docs/uml/`. `class-diagram` là sơ �
 | **S**: Đơn nhiệm | `StageFlow` | `app/StageFlow.h:14`, `app/src/StageFlow.cpp:35` | Nơi duy nhất chuyển màn, Auto-Save, xóa save khi kết thúc và xử lý `SaveError`. |
 | | `SaveManager` / `ContentDatabase` | `infra/save/SaveManager.h:31`, `infra/data/ContentDatabase.h:21` | Lưu/đọc `save.json` tách khỏi việc nạp dữ liệu nội dung. |
 | | `DeckManager` | `core/DeckManager.h:26` | Chỉ di chuyển bài giữa các chồng và xáo Fisher–Yates. |
-| | Input / Observer / vẽ | `app/BattleInputController.h:19`, `app/BattleHUDView.h:15`, `presentation/raylib/scenes/BattleHUDRenderer.h` | Ba trách nhiệm của màn chiến đấu nằm ở ba lớp riêng. |
+| | Input / Observer / vẽ | `app/BattleInputController.h:19`, `app/BattleHUDView.h:16`, `presentation/raylib/scenes/BattleHUDRenderer.h` | Ba trách nhiệm của màn chiến đấu nằm ở ba lớp riêng. |
 | **O**: Mở/đóng | `EffectRegistry::add` | `infra/factories/EffectRegistry.h:70-78` | Hiệu ứng mới = 1 lớp con `ICardEffect` + 1 lệnh `add()`; không sửa `switch` nào. |
 | | `AiRegistry::add` | `infra/factories/AiRegistry.h:62-69` | AI mới = 1 lớp `IEnemyAI` + 1 creator. |
 | | `ShopOffer` | `core/run/Shop.h:19-23` | Loại hàng mới = 1 lớp con + 1 dòng trong `ShopGenerator`. |
@@ -61,7 +61,7 @@ Sơ đồ lớp tương ứng nằm trong `docs/uml/`. `class-diagram` là sơ �
 | **I**: Tách interface | `ICombatContext` / `IBattleStateHost` / API công khai | `core/ICombatContext.h:14-16`, `core/IBattleStateHost.h:16-18`, `core/CombatEngine.h:30-57` | Hiệu ứng, trạng thái và giao diện mỗi bên chỉ thấy phần nó cần. |
 | | `ICombatObserver` | `core/ICombatObserver.h:12` | Hàm rỗng mặc định: observer chỉ ghi đè sự kiện nó cần. |
 | | `SceneNavigator` | `app/SceneNavigator.h:7-8` | Scene/controller chỉ được push/pop/replace, không thấy toàn bộ `SceneManager`. |
-| **D**: Đảo phụ thuộc | Core định nghĩa interface, tầng ngoài cài đặt | `core/run/IContentCatalog.h:15` ← `infra/data/ContentDatabase.h:21`; `core/run/IItemFactories.h:14` ← `infra/factories/ItemFactories.h:14`; `core/ICombatObserver.h:14` ← `app/BattleHUDView.h:15`; `app/ISceneFactory.h:12` ← `presentation/raylib/SceneLoader.h` | Phụ thuộc luôn hướng vào core; core không include tầng nào khác. |
+| **D**: Đảo phụ thuộc | Core định nghĩa interface, tầng ngoài cài đặt | `core/run/IContentCatalog.h:15` ← `infra/data/ContentDatabase.h:21`; `core/run/IItemFactories.h:14` ← `infra/factories/ItemFactories.h:14`; `core/ICombatObserver.h:14` ← `app/BattleHUDView.h:16`; `app/ISceneFactory.h:12` ← `presentation/raylib/SceneLoader.h` | Phụ thuộc luôn hướng vào core; core không include tầng nào khác. |
 | | `ActiveRun::stageRandom` | `app/ActiveRun.h:22-24` | Trả về `core::IRandom` (abstraction), không trả lớp cụ thể. |
 
 ## 3. Design Pattern
@@ -73,7 +73,7 @@ Sơ đồ lớp tương ứng nằm trong `docs/uml/`. `class-diagram` là sơ �
 | **Composite / Decorator** | `PhasedAI` | `core/ai/PhasedAI.h:11-13`, `:26-27` | Là một `IEnemyAI`, chứa 2 `IEnemyAI` con và tự chuyển pha khi HP ≤ ngưỡng (Boss). |
 | **State** (trận đấu) | `IBattleState` ← `PlayerTurnState`, `EnemyTurnState`, `VictoryState`, `DefeatState`; context `CombatEngine` | `core/IBattleState.h:11`, `core/states/PlayerTurnState.h:14`, `core/CombatEngine.h:124-128`, `core/src/CombatEngine.cpp:242-270` | Engine không có `switch` theo pha khi xử lý lệnh; chuyển trạng thái được xếp hàng (`requestTransition`). |
 | **State** (ứng dụng) | `Scene` + `SceneManager` (pushdown automaton) | `app/Scene.h:10`, `app/SceneManager.h:14-18` | Pause/DeckView/Settings là overlay; màn bên dưới bị "đóng băng". |
-| **Observer** | Subject `CombatEngine` (`attach`/`detach`, `EventFanout`), observer `ICombatObserver` ← `app::BattleHUDView` | `core/CombatEngine.h:37-38`, `:61`, `core/ICombatObserver.h:14`, `app/BattleHUDView.h:15`, `app/src/BattleHUDView.cpp:9-11` | HUD đăng ký trong constructor và hủy đăng ký trong destructor (RAII). |
+| **Observer** | Subject `CombatEngine` (`attach`/`detach`, `EventFanout`), observer `ICombatObserver` ← `app::BattleHUDView` | `core/CombatEngine.h:37-38`, `:61`, `core/ICombatObserver.h:14`, `app/BattleHUDView.h:16`, `app/src/BattleHUDView.cpp:14-24` | HUD đăng ký trong constructor và hủy đăng ký trong destructor (RAII). |
 | **Command** | `IBattleCommand` ← `PlayCardCommand`, `UsePotionCommand`, `EndTurnCommand` | `core/IBattleCommand.h:13`, `core/Commands.h:11,25,39`, `core/CombatEngine.h:43` | Giao diện tạo lệnh và gửi qua `engine.execute(cmd)` (`app/BattleInputController.h:43`). |
 | **Factory Method** | `ICardFactory`/`CardFactory`, `IRelicFactory`/`RelicFactory`, `IPotionFactory`/`PotionFactory` | `core/run/IItemFactories.h:14-29`, `infra/factories/ItemFactories.h:14,26,37`, `infra/src/factories/Factories.cpp:16` | Dựng `Card` cùng các `ICardEffect` từ `cards.json`. |
 | | `IEffectCreator`, `IAiCreator`, `EnemyFactory`, `StageFactory`, `RunFactory` | `infra/factories/EffectRegistry.h:17`, `infra/factories/AiRegistry.h:41`, `infra/factories/EnemyFactory.h:18`, `infra/run/RunFactory.h:33,43` | Mỗi creator ứng với một chuỗi `"type"` trong JSON. |
@@ -96,7 +96,7 @@ Sơ đồ lớp tương ứng nằm trong `docs/uml/`. `class-diagram` là sơ �
 | | Tụ hợp: `RunSession` ◇ 0..* `Card` | **Khác đặc tả**, xem §8 | `core/run/RunSession.h:73`, `core/Player.h:56` | Trong mã là hợp thành gián tiếp qua `Player`. |
 | 5 | Liên kết: `Enemy` → `IEnemyAI` | **Khác đặc tả**: `std::unique_ptr<IEnemyAI> ai_;` (hợp thành) | `core/Enemy.h:30` | Xem §8. |
 | | Liên kết: `CombatEngine` → `IBattleState` | `IBattleState* current_;` | `core/CombatEngine.h:128` | Khớp. |
-| | Liên kết: `BattleHUDView` → `CombatEngine` | `core::CombatEngine& engine_;` + `attach(*this)` | `app/BattleHUDView.h:48`, `app/src/BattleHUDView.cpp:9` | Khớp; chiều phụ thuộc từ giao diện xuống core. |
+| | Liên kết: `BattleHUDView` → `CombatEngine` | `core::CombatEngine& engine_;` + `attach(*this)` | `app/BattleHUDView.h:58`, `app/src/BattleHUDView.cpp:21` | Khớp; chiều phụ thuộc từ giao diện xuống core. |
 | 6 | Phụ thuộc: `CardFactory` ⇢ `Card`, `DamageEffect`, `BlockEffect` | `createCard` trả `unique_ptr<Card>`, dựng hiệu ứng qua `EffectRegistry` | `infra/factories/ItemFactories.h:19`, `infra/src/factories/Factories.cpp:10-21` | Factory không giữ `Card` nào. |
 | | Phụ thuộc: `SaveManager` ⇢ `RunSession` | `void save(const core::RunSession&) const;` | `infra/save/SaveManager.h:29-30`, `:38` | `RunSession` chỉ là tham số, không được lưu lại. |
 
@@ -142,7 +142,7 @@ Sơ đồ lớp tương ứng nằm trong `docs/uml/`. `class-diagram` là sơ �
 | SaveManager | `infra/save/SaveManager.h:31` | infrastructure |
 | StageNode | `core/run/StageNode.h:11` | core (logic) + `infra/run/RunFactory.h:33` (dựng từ JSON) |
 | RunSession | `core/run/RunSession.h:22` | core (logic) + `SaveManager` (tuần tự hóa) |
-| BattleHUDView | `app/BattleHUDView.h:15` (Observer) + `presentation/raylib/scenes/BattleHUDRenderer.h` (vẽ) | presentation |
+| BattleHUDView | `app/BattleHUDView.h:16` (Observer) + `presentation/raylib/scenes/BattleHUDRenderer.h` (vẽ) | presentation |
 
 ## 7. Bảng UC → Scene / Controller / Core (§6.4, theo mã đã cài)
 
@@ -150,11 +150,11 @@ Sơ đồ lớp tương ứng nằm trong `docs/uml/`. `class-diagram` là sơ �
 |---|---|---|---|
 | UC01 Khởi tạo & nạp | `MainMenuScene` | `MainMenuController.h:13` (`refresh` gọi `SaveManager::probe`; `newRun`; `continueRun` gọi `SaveManager::load`), `StageFlow::startRun` | `RunSession`, `infra::RunFactory::newRun/restore` (`infra/run/RunFactory.h:50,53`) |
 | UC02 Bản đồ | `MapScene` | `MapController.h:15` (`select`), `SceneLoader` + `sceneForNode` (`app/SceneRouting.h:9`) | `StageNode::stateFor` (`core/run/StageNode.h:21`), `RunSession::canEnter` (`core/run/RunSession.h:36`) |
-| UC03 Đánh bài | `BattleScene` | `BattleController.h:23`, `BattleInputController.h:19` (kéo-thả → `PlayCardCommand`), `BattleHUDView.h:15` | `CombatEngine::execute`, `PlayerTurnState::handlePlayCard` (`core/src/states/PlayerTurnState.cpp:50`), `DeckManager::draw` (xáo lại, `core/src/DeckManager.cpp:26`), `Card`, `ICardEffect` |
+| UC03 Đánh bài | `BattleScene` | `BattleController.h:23`, `BattleInputController.h:19` (kéo-thả → `PlayCardCommand`), `BattleHUDView.h:16` | `CombatEngine::execute`, `PlayerTurnState::handlePlayCard` (`core/src/states/PlayerTurnState.cpp:50`), `DeckManager::draw` (xáo lại, `core/src/DeckManager.cpp:26`), `Card`, `ICardEffect` |
 | UC04 Dùng potion | `BattleScene` | `BattleInputController` → `UsePotionCommand` | `PlayerTurnState::handleUsePotion` (`core/src/states/PlayerTurnState.cpp:79`), `Player::takePotion` (`core/Player.h:45`), `Potion::use` |
 | UC05 Kết thúc lượt & AI | `BattleScene` | nút / phím E → `EndTurnCommand` | `PlayerTurnState::endTurn` (`core/src/states/PlayerTurnState.cpp:95`), `EnemyTurnState::enter` (`core/src/states/EnemyTurnState.cpp:11`), `Enemy`, `IEnemyAI`, `PhasedAI` (extend chuyển pha) |
 | UC06 Thắng/thua & thưởng | `BattleScene` → `ResultScene` | `RewardController.h:20`, `StageFlow::finishBattle/completeStage` | `VictoryState` (relic sau trận, `core/src/states/VictoryState.cpp:9`), `DefeatState`, `RewardService` (`core/run/RewardService.h:36`), `ScoreCalculator` (`core/run/ScoreCalculator.h:36`) |
-| UC07 Trạm nghỉ | `RestSiteScene` | `RestSiteController.h:17`, `StageFlow` | `RestSiteVisit` (`core/run/RestSiteVisit.h:14`), `RunSession::upgradeCard` (`core/run/RunSession.h:51`) |
+| UC07 Trạm nghỉ | `RestSiteScene` | `RestSiteController.h:19`, `StageFlow` | `RestSiteVisit` (`core/run/RestSiteVisit.h:14`), `RunSession::upgradeCard` (`core/run/RunSession.h:51`) |
 | UC08 Cửa hàng & kho báu | `ShopScene` / `EventScene` | `ShopController.h:15` / `EventController.h:17`, `StageFlow` | `Shop`, `ShopOffer`, `ShopGenerator` (`core/run/ShopGenerator.h:14`); `TreasureEvent`, `IEventOption`, `TreasureGenerator` (`core/run/TreasureGenerator.h:13`) |
 | F1.1.2 Tạm dừng / xem bộ bài | `PauseScene`, `DeckViewScene` | `PauseController.h:11` | |
 | F1.1.3 Cài đặt | `SettingsScene` | `SettingsController.h:12` | `infra::SettingsStore` (`infra/save/SettingsStore.h:25`) |

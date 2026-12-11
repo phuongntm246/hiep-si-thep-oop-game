@@ -177,8 +177,8 @@ TEST_CASE("VisualEventQueue FIFO and busy until drained") {
     using Kind = app::VisualEventQueue::Kind;
     app::VisualEventQueue q;
     CHECK_FALSE(q.busy());
-    q.push({Kind::Damage, core::Side::Enemy, 0, 6, 0.5f});
-    q.push({Kind::Block, core::Side::Player, 0, 5, 0.5f});
+    q.push({Kind::Damage, core::Side::Enemy, 0, 6, 0.5f, 0, {}});
+    q.push({Kind::Block, core::Side::Player, 0, 5, 0.5f, 0, {}});
     CHECK(q.startedCount() == 1);
     q.update(0.25f, 1.0f);
     REQUIRE(q.current());
@@ -194,7 +194,7 @@ TEST_CASE("VisualEventQueue FIFO and busy until drained") {
 
 TEST_CASE("VisualEventQueue speed 2 halves duration") {
     app::VisualEventQueue q;
-    q.push({app::VisualEventQueue::Kind::Damage, core::Side::Player, 0, 1, 0.5f});
+    q.push({app::VisualEventQueue::Kind::Damage, core::Side::Player, 0, 1, 0.5f, 0, {}});
     q.update(0.2f, 2.0f);
     CHECK(q.busy());
     q.update(0.05f, 2.0f);
@@ -291,11 +291,11 @@ TEST_CASE("BattleController ESC opens Pause unless a drag is cancelled") {
 TEST_CASE("VisualEventQueue reports HP changes still queued behind the current animation") {
     using Kind = app::VisualEventQueue::Kind;
     app::VisualEventQueue q;
-    q.push({Kind::Damage, core::Side::Enemy, 0, 6, 0.5f});
-    q.push({Kind::Damage, core::Side::Enemy, 0, 4, 0.5f});
-    q.push({Kind::Heal, core::Side::Player, 0, 3, 0.5f});
-    q.push({Kind::Damage, core::Side::Enemy, 1, 2, 0.5f});
-    q.push({Kind::EnemyDefeated, core::Side::Enemy, 0, 0, 0.5f});
+    q.push({Kind::Damage, core::Side::Enemy, 0, 6, 0.5f, 0, {}});
+    q.push({Kind::Damage, core::Side::Enemy, 0, 4, 0.5f, 0, {}});
+    q.push({Kind::Heal, core::Side::Player, 0, 3, 0.5f, 0, {}});
+    q.push({Kind::Damage, core::Side::Enemy, 1, 2, 0.5f, 0, {}});
+    q.push({Kind::EnemyDefeated, core::Side::Enemy, 0, 0, 0.5f, 0, {}});
     CHECK(q.pendingHpLoss(core::Side::Enemy, 0) == 4);  // the current 6 is already shown
     CHECK(q.pendingHpLoss(core::Side::Enemy, 1) == 2);
     CHECK(q.pendingHpLoss(core::Side::Player, 0) == -3);
@@ -319,6 +319,68 @@ TEST_CASE("BattleHUDView remembers that the boss entered phase 2") {
     }
     CHECK(hud.enemyPhase(0) == 2);
     CHECK(b.engine().enemy(0).currentHp() <= 75);
+}
+
+TEST_CASE("BattleHUDView shows Block and statuses only once their animation is reached") {
+    using Kind = app::VisualEventQueue::Kind;
+    RunSetup setup = allStrikes();
+    setup.deck.assign(10, core::DeckEntry("bash", false));
+    InputBattle b(setup);
+    app::BattleHUDView hud(b.engine());
+    b.drag(b.card(0), b.enemy());
+    REQUIRE(b.engine().enemy(0).findStatus(core::StatusType::Vulnerable) != nullptr);
+    REQUIRE(hud.queue().hasPending(Kind::Status, core::Side::Enemy, 0));
+    CHECK(hud.shownStatuses(core::Side::Enemy, 0).empty());  // Bash's hit has not been shown yet
+    hud.update(100.0f, 1.0f);
+    const std::vector<app::VisualEventQueue::StatusChip> shown = hud.shownStatuses(core::Side::Enemy, 0);
+    REQUIRE(shown.size() == 1);
+    CHECK(shown[0].type == core::StatusType::Vulnerable);
+    CHECK(shown[0].stacks == 2);
+}
+
+TEST_CASE("BattleHUDView Block chip follows the queue, including the loss at the next turn") {
+    using Kind = app::VisualEventQueue::Kind;
+    RunSetup setup = allStrikes();
+    setup.deck.assign(10, core::DeckEntry("defend", false));
+    InputBattle b(setup);
+    app::BattleHUDView hud(b.engine());
+    b.drag(b.card(0), Vec2{640.0f, 120.0f});
+    REQUIRE(b.engine().player().block() == 5);
+    if (hud.queue().hasPending(Kind::Block, core::Side::Player, 0)) {
+        CHECK(hud.shownBlock(core::Side::Player, 0) == 0);
+    }
+    hud.update(100.0f, 1.0f);
+    CHECK(hud.shownBlock(core::Side::Player, 0) == 5);
+    InputSnapshot endTurn;
+    endTurn.endTurnKey = true;
+    b.input.handle(endTurn, false);  // enemy attacks, then the player's Block resets at the new turn
+    REQUIRE(b.engine().player().block() == 0);
+    CHECK(hud.shownBlock(core::Side::Player, 0) == 5);  // nothing of the enemy turn has played yet
+    hud.update(100.0f, 1.0f);
+    CHECK(hud.shownBlock(core::Side::Player, 0) == 0);
+}
+
+TEST_CASE("BattleController reports clicks ignored while the enemy turn animates, once") {
+    AppFixture f;
+    f.startAt(allStrikes());
+    app::BattleController battle(f.app, f.run, f.nav);
+    battle.start();
+    battle.update(100.0f);
+    InputSnapshot click;
+    click.mouse = Vec2{640.0f, 120.0f};
+    click.leftPressed = true;
+    battle.handleInput(click);
+    CHECK_FALSE(battle.takeIgnoredDuringEnemyTurn());  // player's turn, idle: a click on nothing is not ignored
+    InputSnapshot endTurn;
+    endTurn.endTurnKey = true;
+    battle.handleInput(endTurn);
+    REQUIRE(battle.inputLocked());
+    battle.handleInput(click);
+    CHECK(battle.takeIgnoredDuringEnemyTurn());
+    CHECK_FALSE(battle.takeIgnoredDuringEnemyTurn());
+    battle.update(100.0f);
+    battle.handleInput(click);
+    CHECK_FALSE(battle.takeIgnoredDuringEnemyTurn());
 }
 
 TEST_CASE("BattleController describes the potion in each slot") {

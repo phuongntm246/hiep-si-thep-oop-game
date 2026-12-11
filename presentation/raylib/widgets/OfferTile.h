@@ -8,7 +8,8 @@
 
 namespace game::ui {
 
-// One shop shelf item (or the card-removal service): kind, name, description, price; greyed when sold.
+// One shop shelf item (or the card-removal service): kind, name, description, price; greyed and stamped when
+// sold/used.
 // Clicking only reports the click; the Shop decides whether the purchase succeeds.
 class OfferTile final : public Widget {
 public:
@@ -19,6 +20,8 @@ public:
         int price = 0;
         bool sold = false;
         Color accent{255, 255, 255, 255};
+        bool affordable = true;  // from the controller; an unaffordable price is drawn in red
+        std::string soldLabel;   // stamp over a sold/used tile ("Đã bán" / "Đã dùng")
     };
 
     OfferTile(Content content, const app::Rect& bounds);

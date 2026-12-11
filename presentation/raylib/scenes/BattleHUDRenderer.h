@@ -35,8 +35,9 @@ private:
     void drawPlayer() const;
     void drawEnemies() const;
     void drawIntent(std::size_t enemyIndex, const app::Rect& box) const;
-    void drawStatuses(const core::Combatant& who, Vector2 topLeft) const;
-    void drawHealth(const core::Combatant& who, const app::Rect& box, int hp) const;
+    void drawStatuses(core::Side side, std::size_t enemyIndex, Vector2 topLeft) const;
+    // HP bar, Block and status chips as far as the animations have reached.
+    void drawHealth(const core::Combatant& who, const app::Rect& box, core::Side side, std::size_t enemyIndex) const;
     void drawPilesAndEnergy() const;
     void drawEndTurn() const;
     void drawHand() const;

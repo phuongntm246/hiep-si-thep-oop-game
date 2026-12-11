@@ -24,6 +24,9 @@ void BattleScene::update(float dtSeconds) {
         res().play(Sfx::Error);
         toast_.show(app::text::of(*rejection), theme::bad);
     }
+    if (controller_.takeIgnoredDuringEnemyTurn()) {
+        toast_.show(app::text::kWaitEnemyTurn, theme::textDim, 1.2f);
+    }
 }
 
 void BattleScene::draw() const {

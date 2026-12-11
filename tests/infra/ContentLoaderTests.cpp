@@ -166,8 +166,8 @@ TEST_CASE("Loader_RejectsPhaseThresholdNotBelowMaxHp") {
 
 TEST_CASE("Loader_RejectsCostOutOfRange") {
     DataCopy data;
-    data.patch("cards.json", R"("cost": 2, "desc": "Gây 8 sát thương. Gây 2 Vulnerable.")",
-               R"("cost": 3, "desc": "Gây 8 sát thương. Gây 2 Vulnerable.")");
+    data.patch("cards.json", R"("cost": 2, "desc": "Gây 8 sát thương. Gây 2 Dễ tổn thương.")",
+               R"("cost": 3, "desc": "Gây 8 sát thương. Gây 2 Dễ tổn thương.")");
     const DataLoadError e = loadError(data.path());
     CHECK(e.file() == "cards.json");
     CHECK(e.pointer() == "/cards/2/base/cost");
@@ -263,7 +263,7 @@ TEST_CASE("Loader_RejectsMissingFileAndInvalidJson") {
         writeFile(data.path() / "relics.json", "{\"relics\": [");
         const DataLoadError e = loadError(data.path());
         CHECK(e.file() == "relics.json");
-        CHECK(std::string(e.what()).find("invalid JSON") != std::string::npos);
+        CHECK(std::string(e.what()).find("JSON không hợp lệ") != std::string::npos);
     }
 }
 

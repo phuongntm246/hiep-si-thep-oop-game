@@ -8,9 +8,9 @@
      "effects": [{"type": "pureDamage", "value": 20}]},
     {"id": "block_potion", "name": "Bình Giáp", "desc": "Nhận 12 Giáp.", "rarity": "common", "targeting": "self",
      "effects": [{"type": "block", "value": 12, "target": "self"}]},
-    {"id": "weak_potion", "name": "Bình Suy Nhược", "desc": "Gây 3 Weak lên 1 kẻ địch.", "rarity": "common", "targeting": "singleEnemy",
+    {"id": "weak_potion", "name": "Bình Suy Nhược", "desc": "Gây 3 Yếu lên 1 kẻ địch.", "rarity": "common", "targeting": "singleEnemy",
      "effects": [{"type": "weak", "value": 3}]},
-    {"id": "strength_potion", "name": "Bình Sức Mạnh", "desc": "Nhận 2 Strength.", "rarity": "uncommon", "targeting": "self",
+    {"id": "strength_potion", "name": "Bình Sức Mạnh", "desc": "Nhận 2 Sức mạnh.", "rarity": "uncommon", "targeting": "self",
      "effects": [{"type": "strength", "value": 2, "target": "self"}]}
   ]
 }

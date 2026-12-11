@@ -206,20 +206,21 @@ Chiều phụ thuộc: `presentation/raylib` → `presentation/app` → `infrast
 | ![](docs/screenshots/04-map-progress.png) | **04** Bản đồ giữa chặng: nút đã qua có dấu ✓, nút sau bị khóa |
 | ![](docs/screenshots/05-battle-drag.png) | **05** Kéo-thả lá bài lên quái (UC03) |
 | ![](docs/screenshots/06-battle-potion-tooltip.png) | **06** Tooltip của ô bình thuốc: Bình Máu, không tốn Năng lượng (UC04) |
-| ![](docs/screenshots/07-battle-statuses-block.png) | **07** Trạng thái hiệu ứng, Giáp và ý định của quái trong trận (UC05) |
+| ![](docs/screenshots/07-battle-statuses-block.png) | **07** Trạng thái hiệu ứng (Sức mạnh, Dễ tổn thương), Giáp và ý định của quái; rê chuột lên quái hiện tooltip giải thích (UC05) |
 | ![](docs/screenshots/08-reward.png) | **08** Thưởng sau trận: Vàng, chọn 1 trong 3 lá hoặc bỏ qua (UC06) |
 | ![](docs/screenshots/09-reward-elite-relic.png) | **09** Thưởng Elite có thêm Di vật |
 | ![](docs/screenshots/10-event-treasure.png) | **10** Rương Kho Báu Cổ: Di vật hoặc 50 Vàng (UC08) |
 | ![](docs/screenshots/11-rest-site.png) | **11** Trạm nghỉ: Nghỉ ngơi / Rèn bài (UC07) |
-| ![](docs/screenshots/12-rest-smith.png) | **12** Chọn lá bài để rèn |
-| ![](docs/screenshots/13-rest-done.png) | **13** Sau khi hành động: *Tiếp tục* |
+| ![](docs/screenshots/12-rest-smith.png) | **12** Chọn lá bài để rèn: rê chuột lên lá bài hiện bản sau khi nâng cấp |
+| ![](docs/screenshots/13-rest-done.png) | **13** Sau khi hành động: kết quả (*Đã nâng cấp: Bash+* / *Đã hồi X HP*) và nút *Tiếp tục* |
 | ![](docs/screenshots/14-pause.png) | **14** Tạm dừng (F1.1.2) |
 | ![](docs/screenshots/15-settings.png) | **15** Cài đặt âm lượng, tốc độ hiệu ứng (F1.1.3) |
 | ![](docs/screenshots/16-deck-view.png) | **16** Xem bộ bài (MasterDeck) |
-| ![](docs/screenshots/17-shop-not-enough-gold.png) | **17** Cửa hàng, giao dịch bị từ chối: *"Không đủ Vàng"* (UC08) |
+| ![](docs/screenshots/17-shop-not-enough-gold.png) | **17** Cửa hàng, giao dịch bị từ chối: *"Không đủ Vàng"*; giá không đủ tiền tô đỏ, ô Xóa bài đã dùng (UC08) |
 | ![](docs/screenshots/18-result-defeat.png) | **18** Thua trận: bảng tổng kết hành trình (UC06) |
 | ![](docs/screenshots/19-result-victory.png) | **19** Hạ Boss: tổng kết chiến thắng |
-| ![](docs/screenshots/20-error.png) | **20** Màn hình báo lỗi khi thiếu hoặc sai tệp dữ liệu JSON (F1.3.3) |
+| ![](docs/screenshots/20-error.png) | **20** Màn hình báo lỗi khi thiếu hoặc sai tệp dữ liệu JSON: tên tệp, JSON pointer và lý do bằng tiếng Việt (F1.3.3) |
+| ![](docs/screenshots/21-battle-boss-phase2.png) | **21** Boss Chúa Tể Hắc Ám ở pha 2 (Cuồng nộ): nhận Sức mạnh 4, ý định tấn công 24 |
 
 ## 11. Giấy phép bên thứ ba
 

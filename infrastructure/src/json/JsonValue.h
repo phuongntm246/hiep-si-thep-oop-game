@@ -50,7 +50,7 @@ public:
         const std::string name = text();
         for (const auto& entry : names)
             if (name == entry.first) return entry.second;
-        fail("unknown value \"" + name + "\"");
+        fail("giá trị không hợp lệ \"" + name + "\"");
     }
 
 private:

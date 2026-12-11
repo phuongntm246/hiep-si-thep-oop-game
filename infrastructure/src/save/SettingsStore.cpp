@@ -18,12 +18,12 @@ constexpr float kSpeedTolerance = 1e-4f;
 
 GameSettings parseSettings(const json::JsonValue& root) {
     const json::JsonValue version = root.at("version");
-    if (version.integer() != kSettingsVersion) version.fail("unsupported settings version");
+    if (version.integer() != kSettingsVersion) version.fail("phiên bản cài đặt không được hỗ trợ");
     try {
         return GameSettings(static_cast<float>(root.at("masterVolume").number()),
                             static_cast<float>(root.at("animationSpeed").number()));
     } catch (const std::invalid_argument& e) {
-        root.fail(e.what());
+        root.fail(std::string("giá trị không hợp lệ: ") + e.what());
     }
 }
 
@@ -32,10 +32,10 @@ std::vector<float> parseSpeeds(const json::JsonValue& root) {
     std::vector<float> speeds;
     for (const json::JsonValue& item : list.items()) {
         const double speed = item.number();
-        if (speed <= 0.0) item.fail("animation speed must be > 0");
+        if (speed <= 0.0) item.fail("tốc độ hoạt ảnh phải > 0");
         speeds.push_back(static_cast<float>(speed));
     }
-    if (speeds.empty()) list.fail("needs at least one animation speed");
+    if (speeds.empty()) list.fail("cần ít nhất một tốc độ hoạt ảnh");
     return speeds;
 }
 
@@ -62,7 +62,7 @@ SettingsStore::Defaults SettingsStore::readDefaults(const std::filesystem::path&
     const float speed = defaults.settings.animationSpeed();
     if (std::none_of(defaults.speeds.begin(), defaults.speeds.end(),
                      [speed](float allowed) { return std::fabs(allowed - speed) < kSpeedTolerance; }))
-        doc.root().at("animationSpeed").fail("not one of animationSpeeds");
+        doc.root().at("animationSpeed").fail("không thuộc animationSpeeds");
     return defaults;
 }
 

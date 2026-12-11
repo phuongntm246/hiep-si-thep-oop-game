@@ -2,11 +2,13 @@
 
 #include "Draw.h"
 #include "scenes/RunStatusBar.h"
+#include "widgets/CardWidget.h"
 
 #include <game/app/UiText.h>
 #include <game/core/Player.h>
 #include <game/core/run/RunSession.h>
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -51,6 +53,30 @@ void RestSiteScene::refreshGrid() {
         cards.push_back(&player.cardAt(index));
     }
     grid_.setCards(std::move(cards));
+    refreshPreview();
+}
+
+void RestSiteScene::refreshPreview() {
+    const std::optional<std::size_t> hovered = grid_.hovered();
+    if (hovered == previewFor_) return;
+    previewFor_ = hovered;
+    preview_ = hovered ? controller_.upgradePreview(gridDeckIndices_.at(*hovered)) : nullptr;
+}
+
+void RestSiteScene::drawPreview() const {
+    const std::optional<app::Rect> cell = grid_.hoveredCell();
+    if (!preview_ || !cell) return;
+    constexpr float kWidth = 170.0f;
+    constexpr float kHeight = 240.0f;
+    float x = cell->x + cell->width + 18.0f;
+    if (x + kWidth > app::kScreenWidth - 10.0f) x = cell->x - kWidth - 18.0f;
+    const float y = std::clamp(cell->y - 30.0f, 120.0f, app::kScreenHeight - kHeight - 80.0f);
+    draw::panel(app::Rect{x - 10.0f, y - 34.0f, kWidth + 20.0f, kHeight + 44.0f});
+    draw::textCentered(res(), FontRole::Small, app::text::kUpgradePreview, Vector2{x + kWidth / 2.0f, y - 17.0f},
+                       theme::good);
+    CardWidget card(*preview_, app::Rect{x, y, kWidth, kHeight});
+    card.setHighlighted(true);
+    card.draw(res());
 }
 
 void RestSiteScene::handleInput(const app::InputSnapshot& input) {
@@ -80,6 +106,7 @@ void RestSiteScene::handleInput(const app::InputSnapshot& input) {
                 return;
             }
             grid_.handle(input);
+            refreshPreview();
             if (const auto picked = grid_.takeClicked()) {
                 if (controller_.smith(gridDeckIndices_.at(*picked)) == core::RestResult::Ok) {
                     res().play(Sfx::Buy);
@@ -107,7 +134,7 @@ void RestSiteScene::draw() const {
         case Step::Done: {
             draw::textCentered(res(), FontRole::Title, app::text::kRestSite, Vector2{app::kScreenWidth / 2.0f, 110.0f},
                                theme::energy);
-            drawCampfire(Vector2{app::kScreenWidth / 2.0f, 360.0f}, time_);
+            drawCampfire(Vector2{app::kScreenWidth / 2.0f, 330.0f}, time_);
             if (controller_.step() == Step::Choosing) {
                 rest_.draw(res());
                 smith_.draw(res());
@@ -118,10 +145,13 @@ void RestSiteScene::draw() const {
                                    controller_.canSmith() ? "Nâng cấp 1 thẻ trong bộ bài" : "Không còn thẻ để nâng cấp",
                                    Vector2{810.0f, 552.0f}, controller_.canSmith() ? theme::text : theme::textDim);
             } else {
+                // Below the fire's glow (centre 330, radius 140) so the outcome never overlaps the campfire.
+                draw::textCentered(res(), FontRole::Heading, controller_.outcome(),
+                                   Vector2{app::kScreenWidth / 2.0f, 494.0f}, theme::good);
                 draw::textCentered(res(), FontRole::Body,
                                    std::string(app::text::kHp) + ": " + std::to_string(session.currentHp()) + "/" +
                                        std::to_string(session.maxHp()) + "  —  Bấm Tiếp tục để lưu và về bản đồ",
-                                   Vector2{app::kScreenWidth / 2.0f, 500.0f}, theme::good);
+                                   Vector2{app::kScreenWidth / 2.0f, 532.0f}, theme::text);
                 continue_.draw(res());
             }
             break;
@@ -131,6 +161,7 @@ void RestSiteScene::draw() const {
                                Vector2{app::kScreenWidth / 2.0f, 92.0f}, theme::gold);
             grid_.draw(res());
             cancel_.draw(res());
+            drawPreview();
             break;
     }
     if (!controller_.message().empty()) {

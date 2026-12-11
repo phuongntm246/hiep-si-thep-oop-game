@@ -82,6 +82,11 @@ bool CardGrid::handle(const app::InputSnapshot& input) {
 
 std::optional<std::size_t> CardGrid::takeClicked() noexcept { return std::exchange(clicked_, std::nullopt); }
 
+std::optional<app::Rect> CardGrid::hoveredCell() const noexcept {
+    if (!hovered_) return std::nullopt;
+    return cellRect(*hovered_ - page_ * perPage());
+}
+
 void CardGrid::draw(const ResourceCache& res) const {
     const std::size_t first = page_ * perPage();
     const std::size_t last = std::min(cards_.size(), first + perPage());

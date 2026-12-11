@@ -22,6 +22,9 @@ public:
     bool removalAvailable() const noexcept { return shop_.removalAvailable(); }
     int gold() const { return run_.session().gold(); }
     const core::RunSession& session() const { return run_.session(); }
+    // Price check only (sold-out and other preconditions are reported by buy/removeCard); the view colours prices.
+    bool canAfford(std::size_t offerIndex) const { return gold() >= shop_.offer(offerIndex).price(); }
+    bool canAffordRemoval() const { return gold() >= shop_.removalPrice(); }
 
     core::ShopResult buy(std::size_t offerIndex);
     core::ShopResult removeCard(std::size_t masterDeckIndex);

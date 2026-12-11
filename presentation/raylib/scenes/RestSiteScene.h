@@ -5,6 +5,9 @@
 
 #include <game/app/RestSiteController.h>
 
+#include <cstddef>
+#include <memory>
+#include <optional>
 #include <vector>
 
 namespace game::ui {
@@ -21,6 +24,8 @@ public:
 
 private:
     void refreshGrid();
+    void refreshPreview();  // upgraded version of the hovered smith card, built by the controller
+    void drawPreview() const;
 
     app::RestSiteController controller_;
     Button rest_;
@@ -29,6 +34,8 @@ private:
     Button continue_;
     CardGrid grid_;
     std::vector<std::size_t> gridDeckIndices_;  // grid position -> master-deck index
+    std::optional<std::size_t> previewFor_;  // grid position the preview was built for
+    std::unique_ptr<core::Card> preview_;
     float time_ = 0.0f;
 };
 

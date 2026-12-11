@@ -112,7 +112,7 @@ TEST_CASE("Load_MissingFile_NotFound") {
     CHECK_FALSE(slot.manager.load(services().runs()).has_value());
 }
 
-TEST_CASE("Load_InvalidJson_Corrupt") { checkCorrupt("not_json.json", "invalid JSON"); }
+TEST_CASE("Load_InvalidJson_Corrupt") { checkCorrupt("not_json.json", "JSON không hợp lệ"); }
 TEST_CASE("Load_UnknownCardId_Corrupt") { checkCorrupt("unknown_card.json", "/masterDeck/4/id"); }
 TEST_CASE("Load_HpAboveMax_Corrupt") { checkCorrupt("hp_above_max.json", "currentHp"); }
 TEST_CASE("Load_StageOutOfRange_Corrupt") { checkCorrupt("stage_out_of_range.json", "/currentStage"); }

@@ -20,33 +20,33 @@ namespace {
 
 core::RunSnapshot parseSnapshot(const JsonValue& root, const core::IContentCatalog& catalog) {
     const JsonValue version = root.at("version");
-    if (version.integer() != SaveManager::kFormatVersion) version.fail("unsupported save version");
+    if (version.integer() != SaveManager::kFormatVersion) version.fail("phiên bản tệp lưu không được hỗ trợ");
 
     const JsonValue stageNode = root.at("currentStage");
     const int stage = stageNode.integer();
-    if (stage < 1 || stage > catalog.stageCount()) stageNode.fail("currentStage outside 1.." + std::to_string(catalog.stageCount()));
+    if (stage < 1 || stage > catalog.stageCount()) stageNode.fail("currentStage nằm ngoài 1.." + std::to_string(catalog.stageCount()));
 
     std::vector<core::DeckEntry> deck;
     for (const JsonValue& entry : root.at("masterDeck").items()) {
         const JsonValue id = entry.at("id");
-        if (!catalog.hasCard(id.text())) id.fail("unknown card id \"" + id.text() + "\"");
+        if (!catalog.hasCard(id.text())) id.fail("không có thẻ bài với id \"" + id.text() + "\"");
         deck.emplace_back(id.text(), entry.at("upgraded").boolean());
     }
     std::vector<std::string> relics;
     std::set<std::string> seenRelics;
     for (const JsonValue& id : root.at("relics").items()) {
-        if (!catalog.hasRelic(id.text())) id.fail("unknown relic id \"" + id.text() + "\"");
-        if (!seenRelics.insert(id.text()).second) id.fail("duplicate relic \"" + id.text() + "\"");
+        if (!catalog.hasRelic(id.text())) id.fail("không có di vật với id \"" + id.text() + "\"");
+        if (!seenRelics.insert(id.text()).second) id.fail("trùng di vật \"" + id.text() + "\"");
         relics.push_back(id.text());
     }
     std::vector<std::string> potions;
     const JsonValue potionList = root.at("potions");
     for (const JsonValue& id : potionList.items()) {
-        if (!catalog.hasPotion(id.text())) id.fail("unknown potion id \"" + id.text() + "\"");
+        if (!catalog.hasPotion(id.text())) id.fail("không có bình thuốc với id \"" + id.text() + "\"");
         potions.push_back(id.text());
     }
     if (potions.size() > static_cast<std::size_t>(catalog.config().player().potionSlots()))
-        potionList.fail("more potions than potion slots");
+        potionList.fail("số bình thuốc nhiều hơn số ô");
 
     const JsonValue player = root.at("player");
     const JsonValue stats = root.at("stats");
@@ -57,7 +57,7 @@ core::RunSnapshot parseSnapshot(const JsonValue& root, const core::IContentCatal
                                  player.at("maxHp").integer(), player.at("gold").integer(), std::move(deck),
                                  std::move(relics), std::move(potions), runStats);
     } catch (const std::invalid_argument& e) {  // RunStats / RunSnapshot invariants
-        root.fail(e.what());
+        root.fail(std::string("giá trị không hợp lệ: ") + e.what());
     }
 }
 

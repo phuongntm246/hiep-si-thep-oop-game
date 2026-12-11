@@ -3,6 +3,8 @@
 #include "game/core/Player.h"
 #include "game/core/Potion.h"
 
+#include <utility>
+
 namespace game::app {
 
 BattleController::BattleController(AppServices& services, ActiveRun& run, SceneNavigator& nav)
@@ -26,8 +28,17 @@ void BattleController::handleInput(const InputSnapshot& input) {
         nav_.push(SceneId::Pause);
         return;
     }
-    input_.handle(input, inputLocked());
+    const bool locked = inputLocked();
+    // The enemy turn ends with the player's TurnStarted banner; until it has played, actions are ignored.
+    const bool enemyTurn = battle_->engine().phase() == core::BattlePhase::EnemyTurn ||
+                           hudView_->queue().contains(VisualEventQueue::Kind::TurnStarted, core::Side::Player);
+    if (locked && enemyTurn && (input.leftPressed || input.endTurnKey || input.digitPressed >= 1)) {
+        ignoredDuringEnemyTurn_ = true;
+    }
+    input_.handle(input, locked);
 }
+
+bool BattleController::takeIgnoredDuringEnemyTurn() noexcept { return std::exchange(ignoredDuringEnemyTurn_, false); }
 
 std::optional<core::CommandResult> BattleController::takeRejection() noexcept {
     const auto rejection = input_.lastRejection();

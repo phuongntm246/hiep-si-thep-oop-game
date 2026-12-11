@@ -26,7 +26,7 @@ auto build(const JsonValue& where, Build&& make) -> decltype(make()) {
     try {
         return make();
     } catch (const std::logic_error& e) {  // invalid_argument / out_of_range from validating constructors
-        where.fail(e.what());
+        where.fail(std::string("giá trị không hợp lệ: ") + e.what());
     }
 }
 
@@ -34,7 +34,7 @@ template <class E>
 E parseKey(const JsonValue& where, const std::string& key, std::initializer_list<std::pair<const char*, E>> names) {
     for (const auto& entry : names)
         if (key == entry.first) return entry.second;
-    where.fail("unknown key \"" + key + "\"");
+    where.fail("khóa không hợp lệ \"" + key + "\"");
 }
 
 std::vector<std::string> stringList(const JsonValue& array) {
@@ -49,7 +49,7 @@ std::vector<std::string> optionalStringList(const JsonValue& object, const std::
 }
 
 void requireUnique(std::set<std::string>& seen, const JsonValue& idNode, const std::string& id) {
-    if (!seen.insert(id).second) idNode.fail("duplicate id \"" + id + "\"");
+    if (!seen.insert(id).second) idNode.fail("trùng id \"" + id + "\"");
 }
 
 const std::initializer_list<std::pair<const char*, core::Rarity>> kRarities{
@@ -74,7 +74,7 @@ public:
     EffectSpec effect(const JsonValue& node) const {
         const JsonValue typeNode = node.at("type");
         const std::string type = typeNode.text();
-        if (!effects_.has(type)) typeNode.fail("unknown effect type \"" + type + "\"");
+        if (!effects_.has(type)) typeNode.fail("loại hiệu ứng không hợp lệ \"" + type + "\"");
         const std::optional<JsonValue> targetNode = node.find("target");
         const core::EffectTarget target =
             targetNode ? targetNode->enumeration<core::EffectTarget>({{"enemy", core::EffectTarget::Enemy},
@@ -93,10 +93,10 @@ public:
         for (const JsonValue& item : array.items()) {
             EffectSpec spec = effect(item);
             if (!hasChosenTarget && spec.target() == core::EffectTarget::Enemy && effects_.usesTarget(spec.type()))
-                item.fail("effect targets the chosen enemy but nothing chooses one (set \"target\")");
+                item.fail("hiệu ứng nhắm kẻ địch được chọn nhưng thẻ không chọn mục tiêu (hãy đặt \"target\")");
             specs.push_back(std::move(spec));
         }
-        if (specs.empty()) array.fail("needs at least one effect");
+        if (specs.empty()) array.fail("cần ít nhất một hiệu ứng");
         return specs;
     }
 
@@ -123,7 +123,7 @@ public:
         std::map<core::NodeType, core::RewardRule> rewards;
         for (const auto& [key, rule] : root.at("rewards").members()) {
             const core::NodeType type = parseKey(rule, key, kNodeTypes);
-            if (!core::isCombat(type)) rule.fail("rewards exist only for combat node types");
+            if (!core::isCombat(type)) rule.fail("chỉ chặng chiến đấu mới có phần thưởng");
             rewards.emplace(type, rewardRule(rule));
         }
 
@@ -240,7 +240,7 @@ public:
             const JsonValue indexNode = node.at("index");
             const int expected = static_cast<int>(result.size()) + 1;
             if (indexNode.integer() != expected)
-                indexNode.fail("stage indices must be contiguous from 1 (expected " + std::to_string(expected) + ")");
+                indexNode.fail("số thứ tự chặng phải liên tục từ 1 (cần " + std::to_string(expected) + ")");
 
             std::optional<core::ShopLayout> shop;
             if (const std::optional<JsonValue> shopNode = node.find("shop")) {
@@ -258,7 +258,7 @@ public:
                                              optionalStringList(node, "enemies"), std::move(shop), std::move(options));
             }));
         }
-        if (result.empty()) root.at("stages").fail("needs at least one stage");
+        if (result.empty()) root.at("stages").fail("cần ít nhất một chặng");
         return result;
     }
 
@@ -266,7 +266,7 @@ private:
     core::CardVersionDefinition cardVersion(const JsonValue& node, bool hasChosenTarget, int maxCost) const {
         const JsonValue costNode = node.at("cost");
         const int cost = costNode.integer();
-        if (cost < 0 || cost > maxCost) costNode.fail("cost must be in 0.." + std::to_string(maxCost));
+        if (cost < 0 || cost > maxCost) costNode.fail("chi phí phải trong khoảng 0.." + std::to_string(maxCost));
         return build(node, [&] {
             return core::CardVersionDefinition(cost, node.booleanOr("exhaust", false), node.at("desc").text(),
                                                effectList(node.at("effects"), hasChosenTarget));
@@ -287,7 +287,7 @@ private:
     AiSpec ai(const JsonValue& node) const {
         const JsonValue typeNode = node.at("type");
         const std::string type = typeNode.text();
-        if (!ais_.has(type)) typeNode.fail("unknown AI type \"" + type + "\"");
+        if (!ais_.has(type)) typeNode.fail("loại AI không hợp lệ \"" + type + "\"");
         std::vector<WeightedMove> weighted;
         if (const std::optional<JsonValue> moves = node.find("moves")) {
             for (const JsonValue& entry : moves->items())
@@ -313,7 +313,7 @@ private:
         const std::string type = typeNode.text();
         if (type == "gold") return build(node, [&] { return core::EventOptionSpec::gold(node.at("value").integer()); });
         if (type == "randomRelic") return core::EventOptionSpec::randomRelic(node.at("tier").enumeration(kRelicTiers));
-        typeNode.fail("unknown event option type \"" + type + "\"");
+        typeNode.fail("loại lựa chọn sự kiện không hợp lệ \"" + type + "\"");
     }
 
     static core::RarityWeights weights(const JsonValue& node) {
@@ -336,7 +336,7 @@ private:
     static std::set<core::RelicTier> relicTiers(const JsonValue& array) {
         std::set<core::RelicTier> tiers;
         for (const JsonValue& item : array.items())
-            if (!tiers.insert(item.enumeration(kRelicTiers)).second) item.fail("duplicate relic tier");
+            if (!tiers.insert(item.enumeration(kRelicTiers)).second) item.fail("trùng cấp di vật");
         return tiers;
     }
 
@@ -352,7 +352,7 @@ private:
 };
 
 void requireKnown(const JsonValue& where, bool known, const std::string& what, const std::string& id) {
-    if (!known) where.fail("unknown " + what + " id \"" + id + "\"");
+    if (!known) where.fail("không có " + what + " với id \"" + id + "\"");
 }
 
 }  // namespace
@@ -379,17 +379,17 @@ std::unique_ptr<ContentDatabase> JsonContentParser::load() const {
     const JsonValue player = configDoc.root().at("player");
     const std::vector<JsonValue> deckNodes = player.at("startingDeck").items();
     for (const JsonValue& entry : deckNodes)
-        requireKnown(entry.at("id"), database->hasCard(entry.at("id").text()), "card", entry.at("id").text());
+        requireKnown(entry.at("id"), database->hasCard(entry.at("id").text()), "thẻ bài", entry.at("id").text());
     if (const std::optional<JsonValue> relicNodes = player.find("startingRelics"))
-        for (const JsonValue& id : relicNodes->items()) requireKnown(id, database->hasRelic(id.text()), "relic", id.text());
+        for (const JsonValue& id : relicNodes->items()) requireKnown(id, database->hasRelic(id.text()), "di vật", id.text());
     if (const std::optional<JsonValue> potionNodes = player.find("startingPotions"))
-        for (const JsonValue& id : potionNodes->items()) requireKnown(id, database->hasPotion(id.text()), "potion", id.text());
+        for (const JsonValue& id : potionNodes->items()) requireKnown(id, database->hasPotion(id.text()), "bình thuốc", id.text());
 
     std::set<std::string> enemyIds;
     for (const EnemyDefinition* enemy : database->enemies()) enemyIds.insert(enemy->id());
     for (const JsonValue& stage : stagesDoc.root().at("stages").items())
         if (const std::optional<JsonValue> list = stage.find("enemies"))
-            for (const JsonValue& id : list->items()) requireKnown(id, enemyIds.count(id.text()) != 0, "enemy", id.text());
+            for (const JsonValue& id : list->items()) requireKnown(id, enemyIds.count(id.text()) != 0, "kẻ địch", id.text());
 
     // Build every enemy once so AI-level rules (fields a creator needs, phase threshold) fail at startup.
     const EnemyFactory factory(*database, effects_, ais_);

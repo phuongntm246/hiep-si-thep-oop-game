@@ -28,19 +28,19 @@ void JsonValue::fail(const std::string& message) const { throw DataLoadError(*fi
 
 JsonValue JsonValue::at(const std::string& key) const {
     std::optional<JsonValue> member = find(key);
-    if (!member) fail("missing required field \"" + key + "\"");
+    if (!member) fail("thiếu trường bắt buộc \"" + key + "\"");
     return *member;
 }
 
 std::optional<JsonValue> JsonValue::find(const std::string& key) const {
-    if (!value_->is_object()) fail("expected an object");
+    if (!value_->is_object()) fail("cần một đối tượng");
     const auto it = value_->find(key);
     if (it == value_->end()) return std::nullopt;
     return JsonValue(*it, *file_, pointer_ + "/" + escapeToken(key));
 }
 
 std::vector<std::pair<std::string, JsonValue>> JsonValue::members() const {
-    if (!value_->is_object()) fail("expected an object");
+    if (!value_->is_object()) fail("cần một đối tượng");
     std::vector<std::pair<std::string, JsonValue>> result;
     for (auto it = value_->begin(); it != value_->end(); ++it)
         result.emplace_back(it.key(), JsonValue(it.value(), *file_, pointer_ + "/" + escapeToken(it.key())));
@@ -48,7 +48,7 @@ std::vector<std::pair<std::string, JsonValue>> JsonValue::members() const {
 }
 
 std::vector<JsonValue> JsonValue::items() const {
-    if (!value_->is_array()) fail("expected an array");
+    if (!value_->is_array()) fail("cần một mảng");
     std::vector<JsonValue> result;
     result.reserve(value_->size());
     for (std::size_t i = 0; i < value_->size(); ++i)
@@ -57,34 +57,34 @@ std::vector<JsonValue> JsonValue::items() const {
 }
 
 std::string JsonValue::text() const {
-    if (!value_->is_string()) fail("expected a string");
+    if (!value_->is_string()) fail("cần một chuỗi");
     return value_->get<std::string>();
 }
 
 int JsonValue::integer() const {
-    if (!value_->is_number_integer()) fail("expected an integer");
+    if (!value_->is_number_integer()) fail("cần một số nguyên");
     const auto wide = value_->get<std::int64_t>();
     if (value_->is_number_unsigned() && value_->get<std::uint64_t>() > static_cast<std::uint64_t>(std::numeric_limits<int>::max()))
-        fail("integer out of range");
-    if (wide < std::numeric_limits<int>::min() || wide > std::numeric_limits<int>::max()) fail("integer out of range");
+        fail("số nguyên vượt giới hạn");
+    if (wide < std::numeric_limits<int>::min() || wide > std::numeric_limits<int>::max()) fail("số nguyên vượt giới hạn");
     return static_cast<int>(wide);
 }
 
 std::uint32_t JsonValue::uint32() const {
-    if (!value_->is_number_integer()) fail("expected an integer");
-    if (!value_->is_number_unsigned() && value_->get<std::int64_t>() < 0) fail("expected a non-negative integer");
+    if (!value_->is_number_integer()) fail("cần một số nguyên");
+    if (!value_->is_number_unsigned() && value_->get<std::int64_t>() < 0) fail("cần một số nguyên không âm");
     const auto wide = value_->get<std::uint64_t>();
-    if (wide > std::numeric_limits<std::uint32_t>::max()) fail("integer out of range");
+    if (wide > std::numeric_limits<std::uint32_t>::max()) fail("số nguyên vượt giới hạn");
     return static_cast<std::uint32_t>(wide);
 }
 
 double JsonValue::number() const {
-    if (!value_->is_number()) fail("expected a number");
+    if (!value_->is_number()) fail("cần một số");
     return value_->get<double>();
 }
 
 bool JsonValue::boolean() const {
-    if (!value_->is_boolean()) fail("expected true or false");
+    if (!value_->is_boolean()) fail("cần true hoặc false");
     return value_->get<bool>();
 }
 
@@ -101,7 +101,7 @@ bool JsonValue::booleanOr(const std::string& key, bool fallback) const {
 JsonDocument JsonDocument::load(const std::filesystem::path& path) {
     const std::string label = path.filename().string();
     const std::optional<std::string> text = io::readTextFile(path);
-    if (!text) throw DataLoadError(label, "", "file not found or unreadable: " + path.string());
+    if (!text) throw DataLoadError(label, "", "không tìm thấy hoặc không đọc được tệp: " + path.string());
     return parse(*text, label);
 }
 
@@ -110,7 +110,7 @@ JsonDocument JsonDocument::parse(const std::string& text, std::string fileLabel)
     try {
         json = Json::parse(text);
     } catch (const Json::parse_error& e) {
-        throw DataLoadError(fileLabel, "", std::string("invalid JSON: ") + e.what());
+        throw DataLoadError(fileLabel, "", std::string("JSON không hợp lệ: ") + e.what());
     }
     return JsonDocument(std::move(json), std::move(fileLabel));
 }

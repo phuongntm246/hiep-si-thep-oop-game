@@ -70,7 +70,8 @@ inline constexpr const char* kBack = "Quay lại";
 inline constexpr const char* kSaveFailed = "Không lưu được tiến trình — trò chơi vẫn tiếp tục";
 inline constexpr const char* kSettingsSaveFailed = "Không lưu được cài đặt";
 inline constexpr const char* kDataLoadError = "Không đọc được dữ liệu trò chơi";
-inline constexpr const char* kStrength = "Sức mạnh";
+inline constexpr const char* kWaitEnemyTurn = "Chờ lượt kẻ địch...";
+inline constexpr const char* kUpgradePreview = "Sau khi nâng cấp";
 
 std::string of(core::CommandResult result);  // "" for Ok
 std::string of(core::ShopResult result);     // "" for Ok; NotEnoughGold -> "Không đủ Vàng"
@@ -81,7 +82,10 @@ std::string of(core::StatusType type);
 std::string of(core::IntentType type);
 std::string of(core::CardType type);
 // Status tooltips state the multipliers from data/config.json (CombatEngine::rules()), never a copy.
-std::string weakTip(double multiplier);        // "Yếu: gây ít hơn 25% sát thương" for 0.75
-std::string vulnerableTip(double multiplier);  // "Dễ tổn thương: nhận thêm 50% sát thương" for 1.5
+std::string weakTip(double multiplier);        // "Yếu (Weak): gây ít hơn 25% sát thương" for 0.75
+std::string vulnerableTip(double multiplier);  // "Dễ tổn thương (Vulnerable): nhận thêm 50% sát thương" for 1.5
+std::string strengthTip(int stacks);           // "Sức mạnh (Strength): +2 sát thương mỗi đòn tấn công" for 2
+std::string healed(int amount);                // "Đã hồi 12 HP"
+std::string upgraded(const std::string& title);  // "Đã nâng cấp: Bash+"
 
 }  // namespace game::app::text

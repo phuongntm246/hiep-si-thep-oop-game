@@ -55,7 +55,7 @@ TEST_CASE("Smith_UpgradesOnlyChosenEntry") {
     const Player& player = run.session().player();
     for (std::size_t i = 0; i < player.deckSize(); ++i) CHECK(player.cardAt(i).isUpgraded() == (i == 9));
     CHECK(player.cardAt(9).title() == "Bash+");
-    CHECK(player.cardAt(9).description() == "Gây 10 sát thương. Gây 3 Vulnerable.");
+    CHECK(player.cardAt(9).description() == "Gây 10 sát thương. Gây 3 Dễ tổn thương.");
     CHECK(run.session().currentHp() == 50);  // smithing does not heal
 }
 

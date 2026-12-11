@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <map>
 #include <optional>
+#include <vector>
 
 #include "game/app/VisualEventQueue.h"
 #include "game/core/CombatEngine.h"
@@ -24,6 +25,11 @@ public:
     const VisualEventQueue& queue() const noexcept { return queue_; }
     std::optional<core::BattleOutcome> ended() const noexcept { return ended_; }
 
+    // Block / statuses as the player has "seen" them: the live value, or the value before the first still-queued
+    // change of that combatant (so chips update in step with the animations, like the HP bars).
+    int shownBlock(core::Side side, std::size_t enemyIndex) const;
+    std::vector<VisualEventQueue::StatusChip> shownStatuses(core::Side side, std::size_t enemyIndex) const;
+
     // Phase announced by onEnemyPhaseChanged for the enemy at that index (1 until a phase change is reported).
     int enemyPhase(std::size_t enemyIndex) const;
 
@@ -43,12 +49,19 @@ public:
     static constexpr float kBannerSeconds = 0.9f;
 
 private:
-    void pushFor(const core::Combatant& who, VisualEventQueue::Kind kind, int amount, float seconds);
+    static VisualEventQueue::VisualEvent event(VisualEventQueue::Kind kind, core::Side side, int amount, float seconds);
+    static std::vector<VisualEventQueue::StatusChip> snapshot(const core::Combatant& who);
+    VisualEventQueue::VisualEvent eventFor(const core::Combatant& who, VisualEventQueue::Kind kind, int amount,
+                                           float seconds) const;
+    const core::Combatant& combatant(core::Side side, std::size_t enemyIndex) const;
 
     core::CombatEngine& engine_;  // association; outlives the view
     VisualEventQueue queue_;      // composition
     std::optional<core::BattleOutcome> ended_;
     std::map<std::size_t, int> phases_;  // enemy index -> announced phase
+    // Last reported Block / statuses per combatant: the "before" state stored in the next change's event.
+    std::map<const core::Combatant*, int> lastBlock_;
+    std::map<const core::Combatant*, std::vector<VisualEventQueue::StatusChip>> lastStatuses_;
 };
 
 }  // namespace game::app

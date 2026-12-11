@@ -29,6 +29,8 @@ public:
     void update(float dtSeconds);               // animations at the settings' speed; battle over + idle -> Result
     bool inputLocked() const;
     std::optional<core::CommandResult> takeRejection() noexcept;  // last rejected command, once
+    // A click/key arrived while the enemy turn was still resolving or animating (input locked); true once.
+    bool takeIgnoredDuringEnemyTurn() noexcept;
 
     const core::CombatEngine& engine() const noexcept { return battle_->engine(); }
     const BattleLayout& layout() const noexcept { return layout_; }
@@ -47,6 +49,7 @@ private:
     std::unique_ptr<BattleHUDView> hudView_;  // destroyed before battle_ (detaches from the engine)
     BattleInputController input_;
     bool finished_ = false;
+    bool ignoredDuringEnemyTurn_ = false;
 };
 
 }  // namespace game::app

@@ -53,11 +53,17 @@ int VisualEventQueue::pendingHpLoss(core::Side side, std::size_t enemyIndex) con
     return loss;
 }
 
-bool VisualEventQueue::hasPending(Kind kind, core::Side side, std::size_t enemyIndex) const noexcept {
+const VisualEventQueue::VisualEvent* VisualEventQueue::firstPending(Kind kind, core::Side side,
+                                                                    std::size_t enemyIndex) const noexcept {
     for (std::size_t i = 1; i < events_.size(); ++i) {
-        if (events_[i].kind == kind && concerns(events_[i], side, enemyIndex)) return true;
+        if (events_[i].kind == kind && concerns(events_[i], side, enemyIndex)) return &events_[i];
     }
-    return false;
+    return nullptr;
+}
+
+bool VisualEventQueue::contains(Kind kind, core::Side side) const noexcept {
+    return std::any_of(events_.begin(), events_.end(),
+                       [&](const VisualEvent& event) { return event.kind == kind && event.side == side; });
 }
 
 void VisualEventQueue::clear() noexcept {

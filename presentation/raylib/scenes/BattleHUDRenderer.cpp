@@ -13,7 +13,6 @@
 #include <game/core/Player.h>
 #include <game/core/Potion.h>
 #include <game/core/Relic.h>
-#include <game/core/StatusEffect.h>
 
 #include <algorithm>
 #include <cmath>
@@ -211,19 +210,22 @@ void BattleHUDRenderer::drawPotions() const {
     }
 }
 
-void BattleHUDRenderer::drawHealth(const core::Combatant& who, const app::Rect& box, int hp) const {
+void BattleHUDRenderer::drawHealth(const core::Combatant& who, const app::Rect& box, core::Side side,
+                                   std::size_t enemyIndex) const {
+    const int hp = shownHp(who, side, enemyIndex);
     const app::Rect bar{box.x + 10.0f, box.y + box.height + 8.0f, box.width - 20.0f, 20.0f};
     draw::bar(bar, hp, who.maxHp(), theme::hp, theme::hpBack);
     draw::textInBox(res_, FontRole::Small, std::to_string(hp) + "/" + std::to_string(who.maxHp()), bar,
                     theme::text);
-    if (who.block() > 0) {
+    const int block = battle_.hudView().shownBlock(side, enemyIndex);
+    if (block > 0) {
         const Vector2 c{bar.x - 2.0f, bar.y + 8.0f};
         drawShield(c, 15.0f, theme::block);
-        draw::textCentered(res_, FontRole::Small, std::to_string(who.block()), Vector2{c.x, c.y + 2.0f}, theme::text);
+        draw::textCentered(res_, FontRole::Small, std::to_string(block), Vector2{c.x, c.y + 2.0f}, theme::text);
     }
     draw::textCentered(res_, FontRole::Body, who.name(), Vector2{box.x + box.width / 2.0f, bar.y + 36.0f},
                        theme::text);
-    drawStatuses(who, Vector2{box.x + 6.0f, bar.y + 52.0f});
+    drawStatuses(side, enemyIndex, Vector2{box.x + 6.0f, bar.y + 52.0f});
 }
 
 int BattleHUDRenderer::shownHp(const core::Combatant& who, core::Side side, std::size_t enemyIndex) const {
@@ -232,13 +234,13 @@ int BattleHUDRenderer::shownHp(const core::Combatant& who, core::Side side, std:
     return std::clamp(hp, 0, who.maxHp());
 }
 
-void BattleHUDRenderer::drawStatuses(const core::Combatant& who, Vector2 topLeft) const {
+void BattleHUDRenderer::drawStatuses(core::Side side, std::size_t enemyIndex, Vector2 topLeft) const {
     float x = topLeft.x;
-    for (const core::StatusEffect* status : who.statuses()) {
-        const std::string label = app::text::of(status->type()) + " " + std::to_string(status->stacks());
+    for (const app::VisualEventQueue::StatusChip& status : battle_.hudView().shownStatuses(side, enemyIndex)) {
+        const std::string label = app::text::of(status.type) + " " + std::to_string(status.stacks);
         const float w = draw::measure(res_, FontRole::Small, label).x + 14.0f;
         const Rectangle chip{x, topLeft.y, w, 24.0f};
-        DrawRectangleRounded(chip, 0.5f, 6, Fade(statusColor(status->type()), 0.85f));
+        DrawRectangleRounded(chip, 0.5f, 6, Fade(statusColor(status.type), 0.85f));
         draw::textCentered(res_, FontRole::Small, label, Vector2{chip.x + w / 2.0f, chip.y + 12.0f}, theme::text);
         x += w + 6.0f;
     }
@@ -260,7 +262,7 @@ void BattleHUDRenderer::drawPlayer() const {
     DrawLineEx(Vector2{cx + 40, base - 60 + bob}, Vector2{cx + 80, base - 170 + bob}, 6.0f, Color{210, 215, 230, 255});
     DrawLineEx(Vector2{cx + 28, base - 74 + bob}, Vector2{cx + 56, base - 62 + bob}, 6.0f, theme::gold);
     drawShield(Vector2{cx - 46, base - 90 + bob}, 22.0f, Color{120, 60, 60, 255});
-    drawHealth(player, r, shownHp(player, core::Side::Player, 0));
+    drawHealth(player, r, core::Side::Player, 0);
 }
 
 void BattleHUDRenderer::drawIntent(std::size_t enemyIndex, const app::Rect& box) const {
@@ -335,7 +337,7 @@ void BattleHUDRenderer::drawEnemies() const {
             drawIntent(i, r);
         }
         if (!dying) {
-            drawHealth(enemy, r, shownHp(enemy, core::Side::Enemy, i));
+            drawHealth(enemy, r, core::Side::Enemy, i);
         }
         if (enraged && enemy.isAlive()) {
             const float w = draw::measure(res_, FontRole::Small, app::text::kBossPhase2).x + 18.0f;
@@ -533,25 +535,32 @@ void BattleHUDRenderer::drawAnimation() const {
 
 void BattleHUDRenderer::drawTooltip() const {
     const core::CombatEngine& engine = battle_.engine();
-    // Weak / Vulnerable explanations when the pointer is over a combatant.
-    auto tipFor = [&](const core::Combatant& who, const app::Rect& r) -> std::string {
+    // Status explanations (spec term in parentheses) for the chips shown when the pointer is over a combatant.
+    auto tipFor = [&](core::Side side, std::size_t enemyIndex, const app::Rect& r) -> std::string {
         if (!r.contains(mouse_)) {
             return {};
         }
         std::string tip;
-        for (const core::StatusEffect* status : who.statuses()) {
-            if (status->type() == core::StatusType::Weak) {
-                tip += std::string(tip.empty() ? "" : "\n") + app::text::weakTip(engine.rules().weakMultiplier());
-            } else if (status->type() == core::StatusType::Vulnerable) {
-                tip += std::string(tip.empty() ? "" : "\n") + app::text::vulnerableTip(engine.rules().vulnerableMultiplier());
+        for (const app::VisualEventQueue::StatusChip& status : battle_.hudView().shownStatuses(side, enemyIndex)) {
+            tip += tip.empty() ? "" : "\n";
+            switch (status.type) {
+                case core::StatusType::Strength:
+                    tip += app::text::strengthTip(status.stacks);
+                    break;
+                case core::StatusType::Weak:
+                    tip += app::text::weakTip(engine.rules().weakMultiplier());
+                    break;
+                case core::StatusType::Vulnerable:
+                    tip += app::text::vulnerableTip(engine.rules().vulnerableMultiplier());
+                    break;
             }
         }
         return tip;
     };
-    std::string tip = tipFor(engine.player(), battle_.layout().player());
+    std::string tip = tipFor(core::Side::Player, 0, battle_.layout().player());
     for (std::size_t i = 0; i < engine.enemyCount() && tip.empty(); ++i) {
         if (engine.enemy(i).isAlive()) {
-            tip = tipFor(engine.enemy(i), battle_.layout().enemy(i, engine.enemyCount()));
+            tip = tipFor(core::Side::Enemy, i, battle_.layout().enemy(i, engine.enemyCount()));
         }
     }
     for (int s = 0; s < engine.player().potionSlots() && tip.empty(); ++s) {

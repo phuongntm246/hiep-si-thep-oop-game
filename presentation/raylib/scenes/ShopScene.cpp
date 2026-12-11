@@ -60,11 +60,12 @@ void ShopScene::refreshTiles() {
         const core::ShopOffer& offer = controller_.offer(i);
         const KindStyle& style = styleOf(offer.kind());
         OfferTile::Content content{style.label, offer.name(), offer.description(), offer.price(), offer.isSold(),
-                                   style.color};
+                                   style.color, controller_.canAfford(i), app::text::kSold};
         tiles_.emplace_back(std::move(content), tileRect(i));
     }
     OfferTile::Content removal{app::text::kRemoveCard, "Loại bỏ 1 thẻ khỏi bộ bài", "Chỉ dùng được một lần mỗi cửa hàng.",
-                               controller_.removalPrice(), !controller_.removalAvailable(), theme::bad};
+                               controller_.removalPrice(), !controller_.removalAvailable(), theme::bad,
+                               controller_.canAffordRemoval(), app::text::kUsed};
     tiles_.emplace_back(std::move(removal), tileRect(offerCount));
 }
 

@@ -297,6 +297,7 @@ TEST_CASE("RestSiteController rest then continue saves and returns to Map") {
     CHECK(rest.rest() == core::RestResult::Ok);
     CHECK(rest.step() == app::RestSiteController::Step::Done);
     CHECK(f.run.session().currentHp() == 64);
+    CHECK(rest.outcome() == "Đã hồi 24 HP");
     CHECK(rest.rest() == core::RestResult::AlreadyActed);
     CHECK_FALSE(rest.message().empty());
     rest.continueToMap();
@@ -316,8 +317,15 @@ TEST_CASE("RestSiteController smith upgrades the picked card") {
     rest.beginSmith();
     REQUIRE(rest.step() == app::RestSiteController::Step::Smithing);
     const std::size_t index = rest.upgradableIndices().front();
+    const auto preview = rest.upgradePreview(index);
+    REQUIRE(preview != nullptr);
+    CHECK(preview->isUpgraded());
+    CHECK(preview->id() == f.run.session().player().cardAt(index).id());
+    CHECK_FALSE(f.run.session().player().cardAt(index).isUpgraded());  // preview leaves the deck untouched
     CHECK(rest.smith(index) == core::RestResult::Ok);
     CHECK(f.run.session().player().cardAt(index).isUpgraded());
+    CHECK(rest.outcome() == "Đã nâng cấp: " + preview->title());
+    CHECK(rest.upgradePreview(index) == nullptr);
     CHECK(rest.step() == app::RestSiteController::Step::Done);
 }
 
@@ -347,6 +355,7 @@ TEST_CASE("ShopController NotEnoughGold leaves gold and deck unchanged and messa
     std::size_t paid = 0;
     while (paid < shop.offerCount() && shop.offer(paid).price() == 0) ++paid;
     REQUIRE(paid < shop.offerCount());
+    CHECK_FALSE(shop.canAfford(paid));
     CHECK(shop.buy(paid) == core::ShopResult::NotEnoughGold);
     CHECK(shop.message() == "Không đủ Vàng");
     CHECK(shop.gold() == 0);
@@ -363,6 +372,8 @@ TEST_CASE("ShopController buy and leave saves the next stage") {
     app::ShopController shop(f.app, f.run, f.nav);
     std::size_t card = 0;
     while (shop.offer(card).kind() != core::ItemKind::Card) ++card;
+    CHECK(shop.canAfford(card));
+    CHECK(shop.canAffordRemoval());
     CHECK(shop.buy(card) == core::ShopResult::Ok);
     CHECK(shop.message().empty());
     CHECK(shop.gold() == 999 - shop.offer(card).price());
@@ -413,7 +424,7 @@ TEST_CASE("SettingsController clamps volume to [0,1] and round-trips settings.js
 }
 
 TEST_CASE("UiText status tooltips state the data-driven multipliers") {
-    CHECK(app::text::weakTip(0.75) == "Yếu: gây ít hơn 25% sát thương");
-    CHECK(app::text::vulnerableTip(1.5) == "Dễ tổn thương: nhận thêm 50% sát thương");
-    CHECK(app::text::weakTip(0.6) == "Yếu: gây ít hơn 40% sát thương");
+    CHECK(app::text::weakTip(0.75) == "Yếu (Weak): gây ít hơn 25% sát thương");
+    CHECK(app::text::vulnerableTip(1.5) == "Dễ tổn thương (Vulnerable): nhận thêm 50% sát thương");
+    CHECK(app::text::weakTip(0.6) == "Yếu (Weak): gây ít hơn 40% sát thương");
 }

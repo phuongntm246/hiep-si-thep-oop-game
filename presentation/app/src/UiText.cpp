@@ -103,10 +103,21 @@ namespace {
 std::string percent(double fraction) { return std::to_string(static_cast<long>(std::lround(fraction * 100.0))) + "%"; }
 }  // namespace
 
-std::string weakTip(double multiplier) { return "Yếu: gây ít hơn " + percent(1.0 - multiplier) + " sát thương"; }
+std::string weakTip(double multiplier) {
+    return "Yếu (Weak): gây ít hơn " + percent(1.0 - multiplier) + " sát thương";
+}
 
 std::string vulnerableTip(double multiplier) {
-    return "Dễ tổn thương: nhận thêm " + percent(multiplier - 1.0) + " sát thương";
+    return "Dễ tổn thương (Vulnerable): nhận thêm " + percent(multiplier - 1.0) + " sát thương";
 }
+
+std::string strengthTip(int stacks) {
+    return "Sức mạnh (Strength): " + std::string(stacks < 0 ? "" : "+") + std::to_string(stacks) +
+           " sát thương mỗi đòn tấn công";
+}
+
+std::string healed(int amount) { return "Đã hồi " + std::to_string(amount) + " HP"; }
+
+std::string upgraded(const std::string& title) { return "Đã nâng cấp: " + title; }
 
 }  // namespace game::app::text
