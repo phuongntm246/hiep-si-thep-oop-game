@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.25)
+cmake_minimum_required(VERSION 3.28)   # 3.28: FetchContent_Declare(... EXCLUDE_FROM_ALL) in cmake/Raylib.cmake
 project(OOPCardGame VERSION 1.0 LANGUAGES C CXX)   # C is needed to build raylib
 
 set(CMAKE_CXX_STANDARD 17)
@@ -32,3 +32,24 @@ foreach(layer core infrastructure presentation tests tools)
     add_subdirectory(${layer})
   endif()
 endforeach()
+
+# Packaging (`cmake --install` / `cpack`): exe + data/ + assets/ (rules next to oop_game in presentation/raylib),
+# plus the README and every third-party licence. The ZIP unpacks to OOPCardGame-win64/ and runs in place.
+install(FILES README.md DESTINATION .)
+install(FILES third_party/nlohmann/LICENSE.MIT DESTINATION licenses RENAME nlohmann-json-LICENSE.MIT.txt)
+install(FILES third_party/doctest/LICENSE.txt DESTINATION licenses RENAME doctest-LICENSE.txt)
+install(FILES assets/fonts/OFL.txt DESTINATION licenses RENAME BeVietnamPro-OFL.txt)
+install(FILES assets/sfx/LICENSE.txt DESTINATION licenses RENAME sfx-CC0.txt)
+if(TARGET raylib)
+  include(FetchContent)
+  FetchContent_GetProperties(raylib SOURCE_DIR GAME_RAYLIB_SOURCE_DIR)
+  install(FILES ${GAME_RAYLIB_SOURCE_DIR}/LICENSE DESTINATION licenses RENAME raylib-zlib-LICENSE.txt)
+endif()
+
+set(CPACK_GENERATOR ZIP)
+set(CPACK_PACKAGE_NAME OOPCardGame)
+set(CPACK_PACKAGE_VENDOR "MI4090 OOP project")
+set(CPACK_PACKAGE_FILE_NAME OOPCardGame-win64)
+set(CPACK_PACKAGE_DIRECTORY ${PROJECT_SOURCE_DIR}/dist)
+set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY ON)
+include(CPack)
