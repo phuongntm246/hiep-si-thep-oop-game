@@ -14,7 +14,7 @@ hide empty members
 set separator none
 scale max 4000 width
 
-title Presentation — scene stack (State), controller, Observer HUD, widget (raylib)\n(ẩn cạnh hợp thành scene → Button/Slider/CardGrid/OfferTile cho dễ đọc)
+title Presentation — scene stack (State), controller, Observer HUD, nguồn nhập liệu, widget (raylib)\n(ẩn cạnh hợp thành scene → các widget cho dễ đọc)
 
 left to right direction
 package "Game.Core (game::core)" {
@@ -89,16 +89,41 @@ package "Presentation raylib (game::ui)" {
   abstract class Widget {
     +{abstract} draw(res : ResourceCache)
     +{abstract} handle(input : InputSnapshot) : bool
+    +update(float)
   }
   class Button
   class Slider
   class CardWidget
   class CardGrid
   class OfferTile
+  class ChoiceCard
+  class SegmentedControl
   class GameApp
+  interface IInputSource {
+    +{abstract} poll() : InputSnapshot
+    +{abstract} frameSeconds() : float
+    +{abstract} quitRequested() : bool
+    +{abstract} takeFullscreenToggle() : bool
+    +{abstract} takeScreenshotRequest() : optional<path>
+    +{abstract} virtualCursor() : optional<Vec2>
+  }
+  class RaylibInput
+  class ScriptedInput
+  abstract class CombatantView {
+    +draw(res : ResourceCache, frame : CombatantFrame)
+    #{abstract} iconName(res : ResourceCache) : string
+    #{abstract} bodyColor() : Color
+    #{abstract} facing() : float
+    #drawAura(CombatantFrame, Vector2)
+  }
+  class HeroView
+  class EnemyView
+  class BattleHandView
+  class BattleBackdrop
   class ResourceCache
   class FontResource
   class SoundResource
+  class TextureResource
 }
 
 Scene --> SceneNavigator
@@ -145,6 +170,10 @@ BattleHUDView ..|> ICombatObserver
 BattleHUDView *-- VisualEventQueue
 BattleHUDRenderer --> BattleController
 BattleHUDRenderer --> ResourceCache
+BattleHUDRenderer *-- BattleBackdrop
+BattleHUDRenderer *-- HeroView
+BattleHUDRenderer *-- "*" EnemyView
+BattleHUDRenderer *-- BattleHandView
 RewardController --> ActiveRun
 RewardController *-- StageFlow
 RestSiteController --> ActiveRun
@@ -167,9 +196,17 @@ Slider --|> Widget
 CardWidget --|> Widget
 CardGrid --|> Widget
 OfferTile --|> Widget
+ChoiceCard --|> Widget
+SegmentedControl --|> Widget
+GameApp *-- IInputSource
 GameApp *-- ResourceCache
+RaylibInput ..|> IInputSource
+ScriptedInput ..|> IInputSource
+HeroView --|> CombatantView
+EnemyView --|> CombatantView
 ResourceCache *-- FontResource
 ResourceCache *-- SoundResource
+ResourceCache *-- TextureResource
 
 legend right
   Quan hệ (UML §7.2)

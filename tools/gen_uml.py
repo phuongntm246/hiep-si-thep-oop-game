@@ -588,9 +588,10 @@ DIAGRAMS = {
                          "ShopGenerator", "TreasureGenerator", "RewardService", "ScoreCalculator"],
     },
     "presentation": {
-        "title": "Presentation — scene stack (State), controller, Observer HUD, widget (raylib)\\n"
-                 "(ẩn cạnh hợp thành scene → Button/Slider/CardGrid/OfferTile cho dễ đọc)",
-        "hide_member_edges_to": ["Button", "Slider", "CardGrid", "OfferTile"],
+        "title": "Presentation — scene stack (State), controller, Observer HUD, nguồn nhập liệu, widget (raylib)\\n"
+                 "(ẩn cạnh hợp thành scene → các widget cho dễ đọc)",
+        "hide_member_edges_to": ["Button", "Slider", "CardGrid", "OfferTile", "ChoiceCard", "SegmentedControl",
+                                 "CardWidget"],
         "classes": ["Scene", "SceneNavigator", "SceneManager", "ISceneFactory", "SceneLoader", "UiScene",
                     "MainMenuScene", "MapScene", "BattleScene", "ResultScene", "RestSiteScene", "ShopScene",
                     "EventScene", "PauseScene", "DeckViewScene", "SettingsScene", "ErrorScene",
@@ -598,7 +599,9 @@ DIAGRAMS = {
                     "BattleHUDView", "BattleHUDRenderer", "BattleSession", "RewardController", "RestSiteController",
                     "ShopController", "EventController", "PauseController", "SettingsController", "StageFlow",
                     "ActiveRun", "VisualEventQueue", "Widget", "Button", "Slider", "CardWidget", "CardGrid",
-                    "OfferTile", "GameApp", "ResourceCache", "FontResource", "SoundResource", "ICombatObserver",
+                    "OfferTile", "ChoiceCard", "SegmentedControl", "GameApp", "IInputSource", "RaylibInput",
+                    "ScriptedInput", "CombatantView", "HeroView", "EnemyView", "BattleHandView", "BattleBackdrop",
+                    "ResourceCache", "FontResource", "SoundResource", "TextureResource", "ICombatObserver",
                     "ISaveRepository"],
         "default_members": "none",
         "direction": "left to right direction",
@@ -608,7 +611,10 @@ DIAGRAMS = {
                     "SceneManager": ["applyPending"],
                     "StageFlow": ["startRun", "finishBattle", "completeStage", "returnToMenu"],
                     "ISaveRepository": ["probe", "save", "load", "erase"],
-                    "Widget": ["draw", "handle"]},
+                    "Widget": ["draw", "handle", "update"],
+                    "IInputSource": ["poll", "frameSeconds", "quitRequested", "takeFullscreenToggle",
+                                     "takeScreenshotRequest", "virtualCursor"],
+                    "CombatantView": ["draw", "iconName", "bodyColor", "facing", "drawAura"]},
     },
 }
 
