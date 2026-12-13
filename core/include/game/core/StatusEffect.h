@@ -25,6 +25,7 @@ public:
     void addStacks(int n);
     bool isExpired() const noexcept { return stacks_ <= 0; }
     void onEndOfOwnerTurn();  // decaying statuses lose one stack
+    bool expiresAtEndOfOwnerTurn() const { return decaysAtEndOfTurn() && stacks_ <= 1; }
 
 protected:
     explicit StatusEffect(int stacks);

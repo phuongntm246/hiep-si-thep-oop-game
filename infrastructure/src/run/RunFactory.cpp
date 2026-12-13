@@ -66,7 +66,12 @@ RunBundle RunFactory::restore(const core::RunSnapshot& snapshot) const {
     for (const core::DeckEntry& entry : snapshot.deck())
         player->addCard(cards_.createCard(entry.cardId(), entry.upgraded()));
     for (const std::string& id : snapshot.relicIds()) addRelic(*player, id);
-    for (const std::string& id : snapshot.potionIds()) addPotion(*player, id);
+    const std::vector<std::string>& belt = snapshot.potionIds();
+    for (std::size_t slot = 0; slot < belt.size(); ++slot) {
+        if (belt[slot].empty()) continue;  // empty slot
+        if (!player->addPotionAt(slot, potions_.createPotion(belt[slot])))
+            throw std::invalid_argument("RunFactory: more potions than potion slots");
+    }
     return assemble(std::move(player), snapshot.seed(), snapshot.currentStage(), snapshot.stats());
 }
 

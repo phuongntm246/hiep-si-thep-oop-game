@@ -35,6 +35,7 @@ public:
     // arrays
     std::vector<JsonValue> items() const;
     // scalars
+    bool isNull() const noexcept { return value_->is_null(); }
     std::string text() const;
     int integer() const;
     std::uint32_t uint32() const;

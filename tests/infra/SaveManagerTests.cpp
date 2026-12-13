@@ -176,3 +176,23 @@ TEST_CASE("Save_FailsWithSaveErrorWhenTargetIsADirectory") {
     CHECK_THROWS_AS(manager.save(makeRun({}).session()), SaveError);
     CHECK_FALSE(std::filesystem::exists(dir / "save.json.tmp"));
 }
+
+// UC01 "khôi phục nguyên trạng": a potion keeps its slot across save and load, the gap left by a used one included.
+TEST_CASE("Save_RoundTripKeepsPotionSlots") {
+    RunSetup setup;
+    setup.potions = {"block_potion", "health_potion", "fire_potion"};
+    RunBundle original = makeRun(setup);
+    original.session().player().takePotion(1);  // drunk during the stage
+
+    SaveSlot slot;
+    slot.manager.save(original.session());
+    std::optional<RunBundle> loaded = slot.manager.load(services().runs());
+    REQUIRE(loaded.has_value());
+    const Player& player = loaded->session().player();
+    REQUIRE(player.potionAt(0) != nullptr);
+    CHECK(player.potionAt(0)->id() == "block_potion");
+    CHECK(player.potionAt(1) == nullptr);
+    REQUIRE(player.potionAt(2) != nullptr);
+    CHECK(player.potionAt(2)->id() == "fire_potion");
+    CHECK(loaded->session().toSnapshot().potionIds() == std::vector<std::string>{"block_potion", "", "fire_potion"});
+}

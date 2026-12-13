@@ -89,6 +89,13 @@ double Combatant::incomingMultiplier() const {
     return m;
 }
 
+double Combatant::incomingMultiplierAfterOwnTurn() const {
+    double m = 1.0;
+    for (const auto& s : statuses_)
+        if (!s->expiresAtEndOfOwnerTurn()) m *= s->incomingMultiplier();
+    return m;
+}
+
 void Combatant::tickStatusesEndOfTurn() {
     for (auto& s : statuses_) s->onEndOfOwnerTurn();
     statuses_.erase(std::remove_if(statuses_.begin(), statuses_.end(), [](const auto& s) { return s->isExpired(); }),

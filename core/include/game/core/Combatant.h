@@ -39,6 +39,7 @@ public:
     int flatDamageBonus() const;
     double outgoingMultiplier() const;
     double incomingMultiplier() const;
+    double incomingMultiplierAfterOwnTurn() const;  // as it will be once this turn's status tick has run
     void tickStatusesEndOfTurn();  // decay, then erase expired
     void clearStatuses() noexcept { statuses_.clear(); }
 

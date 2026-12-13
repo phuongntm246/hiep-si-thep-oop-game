@@ -160,9 +160,12 @@ RunSnapshot RunSession::toSnapshot() const {
     }
     std::vector<std::string> relics;
     for (std::size_t i = 0; i < player_->relicCount(); ++i) relics.push_back(player_->relicAt(i).id());
-    std::vector<std::string> potions;
-    for (std::size_t slot = 0; slot < static_cast<std::size_t>(player_->potionSlots()); ++slot)
-        if (const Potion* potion = player_->potionAt(slot)) potions.push_back(potion->id());
+    std::vector<std::string> potions;  // one entry per slot so a restored belt has the same gaps
+    for (std::size_t slot = 0; slot < static_cast<std::size_t>(player_->potionSlots()); ++slot) {
+        const Potion* potion = player_->potionAt(slot);
+        potions.push_back(potion ? potion->id() : std::string());
+    }
+    while (!potions.empty() && potions.back().empty()) potions.pop_back();
     return RunSnapshot(seed_, currentStage_, currentHp(), maxHp(), gold(), std::move(deck), std::move(relics),
                        std::move(potions), stats_);
 }

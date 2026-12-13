@@ -14,9 +14,13 @@ constexpr double kRoundingSlack = 1e-9;
 }  // namespace
 
 int DamageCalculator::compute(int base, const Combatant* attacker, const Combatant& defender) {
+    return compute(base, attacker, defender.incomingMultiplier());
+}
+
+int DamageCalculator::compute(int base, const Combatant* attacker, double incomingMultiplier) {
     double damage = std::max(0, base + (attacker ? attacker->flatDamageBonus() : 0));
     if (attacker) damage *= attacker->outgoingMultiplier();
-    damage *= defender.incomingMultiplier();
+    damage *= incomingMultiplier;
     return static_cast<int>(std::floor(damage + kRoundingSlack));
 }
 

@@ -52,6 +52,7 @@ public:
     int gold() const noexcept { return gold_; }
     const std::vector<DeckEntry>& deck() const noexcept { return deck_; }
     const std::vector<std::string>& relicIds() const noexcept { return relicIds_; }
+    // By potion slot: "" is an empty slot before a held potion; empty slots after the last potion are not listed.
     const std::vector<std::string>& potionIds() const noexcept { return potionIds_; }
     const RunStats& stats() const noexcept { return stats_; }
 

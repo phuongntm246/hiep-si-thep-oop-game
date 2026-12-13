@@ -124,7 +124,10 @@ int CombatEngine::previewIntentDamage(std::size_t enemyIndex) const {
     const Enemy& attacker = enemy(enemyIndex);
     const Intent& intent = attacker.nextIntent();
     if (!intent.hasAttack()) return 0;
-    return DamageCalculator::compute(intent.baseDamage(), &attacker, player_);
+    // The player's statuses tick at End Turn, before any enemy acts: a Vulnerable on its last stack never applies.
+    const double incoming = phase() == BattlePhase::PlayerTurn ? player_.incomingMultiplierAfterOwnTurn()
+                                                                : player_.incomingMultiplier();
+    return DamageCalculator::compute(intent.baseDamage(), &attacker, incoming);
 }
 
 bool CombatEngine::canPlay(std::size_t handIndex) const {

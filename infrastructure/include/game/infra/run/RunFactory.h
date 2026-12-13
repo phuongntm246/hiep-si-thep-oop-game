@@ -48,7 +48,8 @@ public:
 
     // Stage 1, the configured player and starting deck/relics/potions. Caller passes e.g. std::random_device{}().
     RunBundle newRun(std::uint32_t seed) const;
-    // Player, cards (with upgrade flags, same order), relics and potions rebuilt by id; earlier nodes completed.
+    // Player, cards (with upgrade flags, same order), relics and potions (same slots) rebuilt by id; earlier nodes
+    // completed.
     // Throws std::out_of_range for unknown ids, std::invalid_argument for a snapshot the config cannot hold.
     RunBundle restore(const core::RunSnapshot& snapshot) const;
 

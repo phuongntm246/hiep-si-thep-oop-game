@@ -613,3 +613,27 @@ TEST_CASE("DrawEffect_StopsAtHandLimit_NoCardLost") {
     CHECK(b.hand() == 10);  // 5 -> 7 -> 9 -> 8 + 2 (limit)
     CHECK(b.pile(Pile::Draw) + b.hand() + b.pile(Pile::Discard) + b.pile(Pile::Exhaust) == 20);
 }
+
+// The shown intent must be the damage that lands. The player's Vulnerable ticks at End Turn, before the enemy
+// hits, so on its last stack the preview no longer counts it.
+TEST_CASE("PreviewIntentDamage_IgnoresPlayerVulnerableOnItsLastStack") {
+    Battle b;
+    b.addCards(10, defend);
+    auto hex = EnemyMove("hex", "Hex", IntentType::Debuff,
+                         effects(std::make_unique<ApplyStatusEffect>(StatusType::Vulnerable, 2, EffectTarget::Enemy)));
+    b.enemies.push_back(loopEnemy("Mage", 65, moves(std::move(hex), attackMove(8), attackMove(8))));
+    CombatEngine& engine = b.start();
+    REQUIRE(engine.execute(EndTurnCommand{}) == CommandResult::Ok);  // hexed: Vulnerable 2
+
+    REQUIRE(engine.player().findStatus(StatusType::Vulnerable)->stacks() == 2);
+    CHECK(engine.previewIntentDamage(0) == 12);  // one stack survives the tick: 8 * 1.5
+    int hp = engine.player().currentHp();
+    REQUIRE(engine.execute(EndTurnCommand{}) == CommandResult::Ok);
+    CHECK(hp - engine.player().currentHp() == 12);
+
+    REQUIRE(engine.player().findStatus(StatusType::Vulnerable)->stacks() == 1);
+    CHECK(engine.previewIntentDamage(0) == 8);  // the last stack expires before the hit
+    hp = engine.player().currentHp();
+    REQUIRE(engine.execute(EndTurnCommand{}) == CommandResult::Ok);
+    CHECK(hp - engine.player().currentHp() == 8);
+}

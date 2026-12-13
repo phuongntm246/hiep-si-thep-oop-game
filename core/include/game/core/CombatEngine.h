@@ -51,7 +51,9 @@ public:
     const DeckManager& deck() const noexcept { return deck_; }
     const CombatRules& rules() const noexcept { return rules_; }
     int previewDamage(const Combatant& attacker, const Combatant& defender, int base) const;
-    int previewIntentDamage(std::size_t enemyIndex) const;  // per hit; 0 if the intent has no attack
+    // Per hit, as it will land: on the player's turn the player's statuses are taken as they will be after the
+    // end-of-turn tick that precedes the enemies' moves. 0 if the intent has no attack.
+    int previewIntentDamage(std::size_t enemyIndex) const;
     bool canPlay(std::size_t handIndex) const;
     bool canUsePotions() const noexcept { return phase() == BattlePhase::PlayerTurn; }
     int enemiesDefeated() const noexcept { return enemiesDefeated_; }

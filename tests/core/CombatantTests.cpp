@@ -72,6 +72,17 @@ TEST_CASE("Potion_TakeEmptiesSlot") {
     CHECK(player.potionAt(0)->id() == "fire");  // first empty slot is reused
 }
 
+TEST_CASE("Potion_AddAtFillsOnlyThatEmptySlot") {
+    Player player = makePlayer();
+    CHECK(player.addPotionAt(2, potion("fire", Targeting::SingleEnemy, std::make_unique<PureDamageEffect>(20, EffectTarget::Enemy))));
+    CHECK(player.potionAt(0) == nullptr);
+    REQUIRE(player.potionAt(2) != nullptr);
+    CHECK(player.potionAt(2)->id() == "fire");
+    CHECK_FALSE(player.addPotionAt(2, potion("heal", Targeting::Self, std::make_unique<HealEffect>(20, EffectTarget::Self))));
+    CHECK_FALSE(player.addPotionAt(3, potion("heal", Targeting::Self, std::make_unique<HealEffect>(20, EffectTarget::Self))));
+    CHECK(player.potionAt(2)->id() == "fire");
+}
+
 TEST_CASE("ResetCombatState_ClearsStatusesBlock") {
     Player player = makePlayer();
     player.applyStatus(status(StatusType::Strength, 2));

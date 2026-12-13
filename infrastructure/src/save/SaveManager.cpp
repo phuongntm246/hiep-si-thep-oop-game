@@ -42,6 +42,10 @@ core::RunSnapshot parseSnapshot(const JsonValue& root, const core::IContentCatal
     std::vector<std::string> potions;
     const JsonValue potionList = root.at("potions");
     for (const JsonValue& id : potionList.items()) {
+        if (id.isNull()) {  // an empty slot between potions
+            potions.emplace_back();
+            continue;
+        }
         if (!catalog.hasPotion(id.text())) id.fail("không có bình thuốc với id \"" + id.text() + "\"");
         potions.push_back(id.text());
     }
@@ -64,13 +68,15 @@ core::RunSnapshot parseSnapshot(const JsonValue& root, const core::IContentCatal
 Json toJson(const core::RunSnapshot& snapshot) {
     Json deck = Json::array();
     for (const core::DeckEntry& entry : snapshot.deck()) deck.push_back({{"id", entry.cardId()}, {"upgraded", entry.upgraded()}});
+    Json potions = Json::array();  // by slot; null = empty slot
+    for (const std::string& id : snapshot.potionIds()) potions.push_back(id.empty() ? Json(nullptr) : Json(id));
     return Json{{"version", SaveManager::kFormatVersion},
                 {"seed", snapshot.seed()},
                 {"currentStage", snapshot.currentStage()},
                 {"player", {{"currentHp", snapshot.currentHp()}, {"maxHp", snapshot.maxHp()}, {"gold", snapshot.gold()}}},
                 {"masterDeck", std::move(deck)},
                 {"relics", snapshot.relicIds()},
-                {"potions", snapshot.potionIds()},
+                {"potions", std::move(potions)},
                 {"stats",
                  {{"enemiesKilled", snapshot.stats().enemiesKilled()},
                   {"elitesKilled", snapshot.stats().elitesKilled()},

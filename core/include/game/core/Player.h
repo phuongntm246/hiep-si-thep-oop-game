@@ -40,6 +40,7 @@ public:
     const Relic& relicAt(std::size_t index) const;
 
     bool addPotion(std::unique_ptr<Potion> potion);  // fills the first empty slot; false if all full
+    bool addPotionAt(std::size_t slot, std::unique_ptr<Potion> potion);  // false if no such slot or it is taken
     int potionSlots() const noexcept { return static_cast<int>(potions_.size()); }
     const Potion* potionAt(std::size_t slot) const;     // nullptr = empty slot
     std::unique_ptr<Potion> takePotion(std::size_t slot);  // empties the slot; nullptr if it was empty

@@ -85,7 +85,9 @@ void checkSaveMatches(const infra::SaveManager& saves, const core::RunSession& s
         CHECK(snapshot->deck()[i].upgraded() == state.deck[i].second);
     }
     CHECK(snapshot->relicIds() == state.relics);
-    CHECK(snapshot->potionIds() == potionIds(session.player()));
+    std::vector<std::string> belt = state.potionSlots;  // the save lists the slots up to the last held potion
+    while (!belt.empty() && belt.back().empty()) belt.pop_back();
+    CHECK(snapshot->potionIds() == belt);
     CHECK(snapshot->stats().enemiesKilled() == state.kills);
     CHECK(snapshot->seed() == session.seed());
 }

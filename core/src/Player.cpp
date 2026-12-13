@@ -80,6 +80,13 @@ bool Player::addPotion(std::unique_ptr<Potion> potion) {
     return false;
 }
 
+bool Player::addPotionAt(std::size_t slot, std::unique_ptr<Potion> potion) {
+    if (!potion) throw std::invalid_argument("Player::addPotionAt: null potion");
+    if (slot >= potions_.size() || potions_[slot]) return false;
+    potions_[slot] = std::move(potion);
+    return true;
+}
+
 const Potion* Player::potionAt(std::size_t slot) const { return potions_.at(slot).get(); }
 
 std::unique_ptr<Potion> Player::takePotion(std::size_t slot) { return std::move(potions_.at(slot)); }
