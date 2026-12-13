@@ -10,3 +10,5 @@ FetchContent_Declare(raylib
   EXCLUDE_FROM_ALL
   SYSTEM)
 FetchContent_MakeAvailable(raylib)   # offline: -DFETCHCONTENT_SOURCE_DIR_RAYLIB=<path to raylib-6.2>
+# The opaque battle-backdrop plates (assets/art/backdrops/*_far.jpg) are JPEG; raylib's config.h leaves it off.
+target_compile_definitions(raylib PRIVATE SUPPORT_FILEFORMAT_JPG=1)

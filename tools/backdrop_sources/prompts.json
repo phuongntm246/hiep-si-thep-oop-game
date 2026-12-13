@@ -1,0 +1,23 @@
+[
+ {
+  "name": "elite_c505",
+  "prompt": "Ruined gothic hall of a fallen knightly order: tall columns, pointed stained glass windows glowing cold blue and violet, torn dark crimson banners without emblems hanging between the columns, cold moonlight shafts, steel blue and violet tones. Painterly concept art for a 2D card battler game, Slay the Spire and Darkest Dungeon style, rough visible brush strokes, simplified big shapes, atmospheric depth, wide panoramic side view of an empty deserted interior, symmetrical, empty stone floor across the bottom, nobody, no people, no figures, no creatures, no text",
+  "seed": 505,
+  "w": 1024,
+  "h": 448
+ },
+ {
+  "name": "boss_c505",
+  "prompt": "Dark lord's throne hall: a spiked black throne on a dais far at the back in the center, giant obsidian pillars with glowing violet runes, purple magic mist, faint crimson light, ominous and grand. Painterly concept art for a 2D card battler game, Slay the Spire and Darkest Dungeon style, rough visible brush strokes, simplified big shapes, atmospheric depth, wide panoramic side view of an empty deserted interior, symmetrical, empty stone floor across the bottom, nobody, no people, no figures, no creatures, no text",
+  "seed": 505,
+  "w": 1024,
+  "h": 448
+ },
+ {
+  "name": "normal_c606",
+  "prompt": "Ancient underground crypt hall: a long back wall with a row of round stone arches and thick stone pillars, dark navy-purple shadows in the arches, iron wall torches glowing warm orange, cracked old stones, cobwebs. Painterly concept art for a 2D card battler game, Slay the Spire and Darkest Dungeon style, rough visible brush strokes, simplified big shapes, atmospheric depth, wide panoramic side view of an empty deserted interior, symmetrical, empty stone floor across the bottom, nobody, no people, no figures, no creatures, no text",
+  "seed": 606,
+  "w": 1024,
+  "h": 448
+ }
+]

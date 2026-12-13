@@ -1,6 +1,7 @@
 #include "ResourceCache.h"
 
 #include <array>
+#include <initializer_list>
 #include <stdexcept>
 #include <system_error>
 #include <vector>
@@ -59,7 +60,8 @@ void loadTextures(const std::filesystem::path& dir, std::map<std::string, Textur
 
 }  // namespace
 
-ResourceCache::ResourceCache(const std::filesystem::path& assetsDir, bool audioReady) {
+ResourceCache::ResourceCache(const std::filesystem::path& assetsDir, bool audioReady)
+    : backdropDir_(assetsDir / "art" / "backdrops") {
     const std::vector<int> codepoints = vietnameseCodepoints();
     for (const FontSpec& spec : kFonts) {
         fonts_.emplace(spec.role, FontResource(assetsDir / "fonts" / spec.file, spec.pixels, codepoints));
@@ -92,6 +94,22 @@ const Texture2D* ResourceCache::art(const std::string& name) const {
 const Texture2D* ResourceCache::silhouette(const std::string& name) const {
     const auto it = silhouettes_.find(name);
     return it == silhouettes_.end() ? nullptr : &it->second.get();
+}
+
+std::optional<TextureResource> ResourceCache::loadBackdrop(const std::string& name) const {
+    for (const char* extension : {".jpg", ".png"}) {
+        const std::filesystem::path file = backdropDir_ / (name + extension);
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(file, ec)) {
+            continue;
+        }
+        try {
+            return TextureResource(file, TextureResource::Fill::Picture, TextureResource::Sampling::OneToOne);
+        } catch (const std::exception&) {
+            return std::nullopt;
+        }
+    }
+    return std::nullopt;
 }
 
 const Font& ResourceCache::font(FontRole role) const { return fonts_.at(role).get(); }

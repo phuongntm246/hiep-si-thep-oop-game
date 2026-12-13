@@ -6,6 +6,7 @@
 
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <string>
 
 namespace game::ui {
@@ -34,8 +35,13 @@ public:
     const Texture2D* art(const std::string& name) const;
     // White silhouette of a battle figure (assets/art/figures only); nullptr if there is none.
     const Texture2D* silhouette(const std::string& name) const;
+    // Battle backdrop layer by file stem (assets/art/backdrops/<stem>.jpg or .png), freshly loaded and owned by the
+    // caller. The layers are screen-sized, so they are not cached here: a battle loads only its own mood's layers
+    // and frees them when it ends. Empty if the file is missing or broken (the caller draws its procedural hall).
+    std::optional<TextureResource> loadBackdrop(const std::string& name) const;
 
 private:
+    std::filesystem::path backdropDir_;
     std::map<FontRole, FontResource> fonts_;
     std::map<Sfx, SoundResource> sounds_;
     std::map<std::string, TextureResource> icons_;

@@ -99,7 +99,7 @@ void countBadge(const ResourceCache& res, Vector2 center, std::size_t count) {
 
 BattleHUDRenderer::BattleHUDRenderer(const app::BattleController& battle, const ResourceCache& res,
                                      const core::RunSession& run, const core::IContentCatalog& content)
-    : battle_(battle), res_(res), run_(run), content_(content), backdrop_(moodFor(run.currentNode().nodeType())) {
+    : battle_(battle), res_(res), run_(run), content_(content), backdrop_(moodFor(run.currentNode().nodeType()), res) {
     fadeIn_.start(0.45f);
 }
 
@@ -184,13 +184,16 @@ void BattleHUDRenderer::update(float dtSeconds) {
             onEventStarted(*event);
         }
     }
-    backdrop_.update(dtSeconds);
     hero_.update(dtSeconds, shownHp(engine.player(), core::Side::Player, 0));
+    bool enraged = false;  // a boss in phase 2 whose banner has played: the room turns red with it
     for (std::size_t i = 0; i < enemies_.size(); ++i) {
         enemies_[i].update(dtSeconds, shownHp(engine.enemy(i), core::Side::Enemy, i));
-        enemies_[i].setEnraged(battle_.hudView().enemyPhase(i) >= 2 &&
-                               !queue.hasPending(Kind::BossPhase, core::Side::Enemy, i));
+        const bool phase2 = battle_.hudView().enemyPhase(i) >= 2 && !queue.hasPending(Kind::BossPhase, core::Side::Enemy, i);
+        enemies_[i].setEnraged(phase2);
+        enraged = enraged || phase2;
     }
+    backdrop_.setEnraged(enraged);
+    backdrop_.update(dtSeconds);
     // The new hand is dealt only once the enemy turn has finished playing out on screen.
     hand_.update(dtSeconds, battle_, mouse_, !queue.hasPending(Kind::TurnStarted, core::Side::Player, 0));
     floating_.update(dtSeconds);

@@ -144,10 +144,11 @@ OOP Game/
 │                           fx/ (hiệu ứng), RAII cho font/âm thanh/ảnh -> oop_game.exe
 ├─ data/                    cards, enemies, relics, potions, stages, config, settings.default (.json)
 ├─ assets/                  fonts/ (Be Vietnam Pro + OFL), sfx/ (.wav CC0), icons/ (game-icons.net, CC BY 3.0),
-│                           art/ (tranh vẽ do AI tạo cho dự án, xem art/LICENSE.txt)
+│                           art/ (tranh vẽ do AI tạo cho dự án, kể cả nền trận đấu art/backdrops/, xem art/LICENSE.txt)
 ├─ tests/                   core/ run/ infra/ app/ acceptance/ + fixtures/ + support/ (doctest)
 ├─ tools/                   balance_sim/ (bot tự chơi), gen_uml.py (sơ đồ lớp), gen_sfx.py (âm thanh), fetch_icons.py (biểu tượng),
-│                           prepare_art.py (cắt tranh gốc thành assets/art), shots/ (kịch bản chụp ảnh), README-script.md
+│                           prepare_art.py (cắt tranh gốc thành assets/art), make_backgrounds.py + backdrop_sources/
+│                           (dựng nền trận đấu assets/art/backdrops), shots/ (kịch bản chụp ảnh), README-script.md
 ├─ third_party/             nlohmann/json.hpp, doctest/doctest.h (kèm giấy phép)
 └─ docs/                    BAO-CAO, HUONG-DAN-SU-DUNG (.md + .docx), TEST-MATRIX.md, OOP-MAPPING.md, uml/, screenshots/
 ```
@@ -265,5 +266,6 @@ Chiều phụ thuộc: `presentation/raylib` → `presentation/app` → `infrast
 | doctest 2.5.3 | MIT | `third_party/doctest/LICENSE.txt` |
 | Be Vietnam Pro (font) | SIL Open Font License 1.1 | `assets/fonts/OFL.txt` |
 | Biểu tượng `assets/icons/*.png` | CC BY 3.0, lấy từ [game-icons.net](https://game-icons.net) (tác giả: Lorc, Delapouite và những người khác; danh sách từng biểu tượng kèm tác giả trong tệp giấy phép), đã đổi cỡ và đổi tên | `assets/icons/LICENSE.txt` |
-| Tranh vẽ `assets/art/**/*.png` | Do AI tạo bằng Superdesign (mô hình bytedance/seedream-5.0-lite), làm riêng cho dự án này; tách nền và cắt cỡ bằng `tools/prepare_art.py` | `assets/art/LICENSE.txt` |
+| Tranh vẽ `assets/art/*.png`, `assets/art/figures/*.png` | Do AI tạo bằng Superdesign (mô hình bytedance/seedream-5.0-lite), làm riêng cho dự án này; tách nền và cắt cỡ bằng `tools/prepare_art.py` | `assets/art/LICENSE.txt` |
+| Nền trận đấu `assets/art/backdrops/*` | Ảnh gốc do AI tạo bằng [Pollinations.ai](https://pollinations.ai) (mô hình Sana), làm riêng cho dự án này; hậu kỳ bằng Python (`tools/make_backgrounds.py`, ảnh gốc và prompt trong `tools/backdrop_sources/`); khung vòm đá và sương là hình vẽ bằng code | `assets/art/LICENSE.txt` |
 | Âm thanh `assets/sfx/*.wav` | CC0 1.0 (tự tổng hợp bằng `tools/gen_sfx.py`) | `assets/sfx/LICENSE.txt` |

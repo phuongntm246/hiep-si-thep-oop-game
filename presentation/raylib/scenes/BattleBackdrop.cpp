@@ -1,8 +1,11 @@
 #include "scenes/BattleBackdrop.h"
 
 #include "Draw.h"
+#include "ResourceCache.h"
 
+#include <array>
 #include <cmath>
+#include <cstddef>
 
 namespace game::ui {
 
@@ -36,7 +39,76 @@ Palette paletteFor(BattleBackdrop::Mood mood) {
             {255, 214, 150, 255}};
 }
 
+struct Light {
+    Vector2 pos;
+    float radius;
+    Color color;
+    float flicker;  // 0 steady magic pulse, 1 torch flame
+};
+
+struct Layers {
+    const char* far;
+    const char* farEnraged;  // nullptr: the mood has no phase 2
+    const char* mid;
+    const char* midEnraged;
+    Color fog;
+    std::array<Light, 6> lights;
+    int lightCount;
+};
+
+Layers layersFor(BattleBackdrop::Mood mood) {
+    // Light positions match the light sources painted into the far plates (tools/make_backgrounds.py).
+    const Color torch{255, 170, 90, 255};
+    switch (mood) {
+        case BattleBackdrop::Mood::Elite:
+            return {"bg_elite_far", nullptr, "bg_elite_mid", nullptr, Color{150, 160, 210, 255},
+                    {{{{640.0f, 170.0f}, 260.0f, Color{120, 110, 230, 255}, 0.0f}, {{140.0f, 217.0f}, 130.0f, torch, 1.0f}}},
+                    2};
+        case BattleBackdrop::Mood::Boss:
+            return {"bg_boss_far", "bg_boss_p2_far", "bg_boss_mid", "bg_boss_p2_mid", Color{150, 90, 170, 255},
+                    {{{{640.0f, 210.0f}, 300.0f, Color{150, 80, 220, 255}, 0.0f},
+                      {{140.0f, 217.0f}, 130.0f, torch, 1.0f},
+                      {{1140.0f, 217.0f}, 130.0f, Color{176, 122, 255, 255}, 1.0f}}},
+                    3};
+        case BattleBackdrop::Mood::Normal:
+            break;
+    }
+    return {"bg_normal_far", nullptr, "bg_normal_mid", nullptr, Color{170, 150, 170, 255},
+            {{{{118.0f, 212.0f}, 150.0f, torch, 1.0f},
+              {{452.0f, 173.0f}, 120.0f, torch, 1.0f},
+              {{828.0f, 173.0f}, 120.0f, torch, 1.0f},
+              {{1162.0f, 212.0f}, 150.0f, torch, 1.0f},
+              {{640.0f, 300.0f}, 140.0f, Color{122, 79, 160, 255}, 0.0f}}},
+            5};
+}
+
+// Draws a layer larger than the screen centred on it, shifted by `offset` (parallax).
+void drawLayer(const Texture2D& t, Vector2 offset, Color tint) {
+    const Rectangle src{0.0f, 0.0f, static_cast<float>(t.width), static_cast<float>(t.height)};
+    const float scale = kHeight / 720.0f;
+    const Rectangle dst{(kWidth - static_cast<float>(t.width) * scale) / 2.0f + offset.x,
+                        (kHeight - static_cast<float>(t.height) * scale) / 2.0f + offset.y,
+                        static_cast<float>(t.width) * scale, static_cast<float>(t.height) * scale};
+    DrawTexturePro(t, src, dst, Vector2{0.0f, 0.0f}, 0.0f, tint);
+}
+
 }  // namespace
+
+BattleBackdrop::BattleBackdrop(Mood mood, const ResourceCache& res) : mood_(mood) {
+    const Layers layers = layersFor(mood);
+    far_ = res.loadBackdrop(layers.far);
+    if (!far_) {
+        return;  // procedural hall: the other layers would never be drawn
+    }
+    mid_ = res.loadBackdrop(layers.mid);
+    fog_ = res.loadBackdrop("bg_fog");
+    if (layers.farEnraged != nullptr) {
+        farEnraged_ = res.loadBackdrop(layers.farEnraged);
+    }
+    if (layers.midEnraged != nullptr) {
+        midEnraged_ = res.loadBackdrop(layers.midEnraged);
+    }
+}
 
 void BattleBackdrop::update(float dtSeconds) {
     time_ += dtSeconds;
@@ -58,9 +130,68 @@ void BattleBackdrop::update(float dtSeconds) {
         dust_.emit(Vector2{x, y}, 1, style);
     }
     dust_.update(dtSeconds);
+    // Phase-2 cross-fade: ~1 s on screen (95% after 1.2 s), following the animation-speed setting like the banner.
+    const float k = 1.0f - std::exp(-2.5f * dtSeconds);
+    enraged_ += ((enragedTarget_ ? 1.0f : 0.0f) - enraged_) * k;
 }
 
 void BattleBackdrop::draw() const {
+    if (!far_) {
+        drawProcedural();
+        return;
+    }
+    const Layers layers = layersFor(mood_);
+    // Slow "breathing camera": the far plate moves half as much as the foreground arch.
+    const Vector2 drift{7.0f * std::sin(time_ * 0.11f), 3.0f * std::sin(time_ * 0.07f + 1.0f)};
+    const Vector2 farDrift{drift.x * 0.5f, drift.y * 0.5f};
+    drawLayer(far_->get(), farDrift, WHITE);
+    if (farEnraged_ && enraged_ > 0.01f) {
+        drawLayer(farEnraged_->get(), farDrift, Fade(WHITE, enraged_));
+    }
+
+    // Light pass: additive glows over the painted light sources (torches flicker, magic pulses).
+    BeginBlendMode(BLEND_ADDITIVE);
+    for (int i = 0; i < layers.lightCount; ++i) {
+        const Light& l = layers.lights[static_cast<std::size_t>(i)];
+        const float fi = static_cast<float>(i);
+        const float torch = 0.82f + 0.18f * std::sin(time_ * 9.0f + fi * 2.3f) * std::sin(time_ * 5.3f + fi);
+        const float pulse = 0.85f + 0.15f * std::sin(time_ * 1.1f + fi);
+        const float amount = l.flicker > 0.5f ? torch : pulse;
+        Color c = l.color;
+        if (mood_ == Mood::Boss && enraged_ > 0.0f) {
+            c = ColorLerp(c, Color{255, 70, 40, 255}, enraged_);
+        }
+        draw::radialGlow(Vector2{l.pos.x + farDrift.x, l.pos.y + farDrift.y}, l.radius * amount, Fade(c, 0.10f * amount));
+    }
+    EndBlendMode();
+
+    // Floor fog: two copies of a tileable band scrolling at different speeds along the floor line.
+    if (fog_) {
+        const Texture2D& fog = fog_->get();
+        Color tint = layers.fog;
+        if (mood_ == Mood::Boss) {
+            tint = ColorLerp(tint, Color{220, 80, 60, 255}, enraged_);
+        }
+        const float w = static_cast<float>(fog.width);
+        for (int band = 0; band < 2; ++band) {
+            const float speed = band == 0 ? 9.0f : 15.0f;
+            const float x = -std::fmod(time_ * speed + 400.0f * static_cast<float>(band), w);
+            const float y = 268.0f + 22.0f * static_cast<float>(band);
+            for (float px = x; px < kWidth; px += w) {
+                DrawTextureEx(fog, Vector2{px, y}, 0.0f, 1.0f, Fade(tint, band == 0 ? 0.55f : 0.35f));
+            }
+        }
+    }
+
+    if (mid_) {
+        drawLayer(mid_->get(), drift, WHITE);
+    }
+    if (midEnraged_ && enraged_ > 0.01f) {
+        drawLayer(midEnraged_->get(), drift, Fade(WHITE, enraged_));
+    }
+}
+
+void BattleBackdrop::drawProcedural() const {
     const Palette p = paletteFor(mood_);
     const int w = static_cast<int>(kWidth);
     DrawRectangleGradientV(0, 0, w, static_cast<int>(kFloorY), p.wallTop, p.wallBottom);
@@ -121,7 +252,8 @@ void BattleBackdrop::draw() const {
 
 void BattleBackdrop::drawFront() const {
     dust_.draw();
-    draw::vignette(mood_ == Mood::Boss ? 0.72f : 0.6f);
+    // The painted plates have their vignette baked in, so only a light one goes over the combatants.
+    draw::vignette(far_ ? 0.28f : (mood_ == Mood::Boss ? 0.72f : 0.6f));
 }
 
 }  // namespace game::ui

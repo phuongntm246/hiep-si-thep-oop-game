@@ -22,3 +22,23 @@ menu_duel_left.png                 -> 11 Combatant (left half)
 menu_duel_right.png                -> 11 Combatant (right half)
 stage_medallion.png                -> 15 StageNode
 journal.png                        -> 16 RunSession
+
+
+Battle backdrops in assets/art/backdrops/.
+
+The three source plates (tools/backdrop_sources/normal_c606.jpg, elite_c505.jpg, boss_c505.jpg, 1024x448) were
+AI-generated with Pollinations.ai (image.pollinations.ai, model Sana, free, no account) from prompts written for this
+project; the prompts and seeds are in tools/backdrop_sources/prompts.json. Made for this game only.
+
+The game files were post-processed with Python for this project by tools/make_backgrounds.py (numpy, OpenCV,
+Pillow; same output on every run): watermark inpaint, repainted stone floor, gradient map onto the art-bible palette,
+Kuwahara brush strokes, drawn torches / banners / light shafts / lava cracks, depth blur, vignette, canvas grain.
+The foreground stone arches (bg_*_mid.png) and the fog band (bg_fog.png) are fully procedural, drawn by the same script.
+
+file -> source plate
+bg_normal_far.jpg   -> normal_c606 (crypt, purple altar)
+bg_elite_far.jpg    -> elite_c505 (gothic hall, stained glass)
+bg_boss_far.jpg     -> boss_c505 (throne room)
+bg_boss_p2_far.jpg  -> boss_c505, recoloured to the phase-2 blood red, lava cracks and embers
+bg_*_mid.png        -> procedural stone arch (round for normal, pointed for elite and boss)
+bg_fog.png          -> procedural fog band
