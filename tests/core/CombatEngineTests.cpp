@@ -543,3 +543,73 @@ TEST_CASE("Execute_CustomCommand_DispatchedToCurrentState") {
     CHECK(seen == std::vector<BattlePhase>{BattlePhase::PlayerTurn, BattlePhase::EnemyTurn, BattlePhase::Victory});
     engine.detach(observer);
 }
+
+// UC06: one card kills the last enemy and the player together -> the run is lost (defeat is checked first), and
+// the after-battle relic does not revive the player.
+TEST_CASE("PlayCard_KillsLastEnemyAndPlayerTogether_IsDefeat") {
+    Battle b(3);
+    b.addCards(10, [] {
+        return std::make_unique<Card>("pyrrhic", "Pyrrhic", CardType::Attack, Rarity::Rare, Targeting::SingleEnemy,
+                                      CardVersion(0, false, "Deal 10, lose 3 HP",
+                                                  effects(std::make_unique<DamageEffect>(10, EffectTarget::Enemy),
+                                                          std::make_unique<LoseHpEffect>(3, EffectTarget::Self))),
+                                      std::nullopt);
+    });
+    b.player.addRelic(relic("mau_quy", RelicTrigger::OnBattleWon, std::make_unique<HealEffect>(6, EffectTarget::Self)));
+    b.enemies.push_back(slime(10));
+    CombatEngine& engine = b.start();
+
+    CHECK(engine.execute(PlayCardCommand(0, 0)) == CommandResult::Ok);
+
+    CHECK(engine.phase() == BattlePhase::Defeat);
+    CHECK(engine.enemiesDefeated() == 1);
+    CHECK_FALSE(engine.player().isAlive());
+    CHECK_FALSE(b.observer.has("BattleEnded:Victory"));
+}
+
+// UC04: a targeted potion needs a living enemy; a rejected use keeps the potion.
+TEST_CASE("Potion_TargetedAtDeadOrMissingEnemy_RejectedAndKept") {
+    Battle b;
+    b.addCards(10, strike);
+    b.player.addPotion(potion("binh_lua", Targeting::SingleEnemy, std::make_unique<PureDamageEffect>(20, EffectTarget::Enemy)));
+    b.enemies.push_back(slime(6));
+    b.enemies.push_back(slime());
+    CombatEngine& engine = b.start();
+    REQUIRE(engine.execute(PlayCardCommand(0, 0)) == CommandResult::Ok);  // kills the first slime
+
+    CHECK(engine.execute(UsePotionCommand(0, 0)) == CommandResult::InvalidTarget);
+    CHECK(engine.execute(UsePotionCommand(0, 5)) == CommandResult::InvalidTarget);
+    CHECK(engine.player().potionAt(0) != nullptr);
+    CHECK(engine.execute(UsePotionCommand(0, 1)) == CommandResult::Ok);
+    CHECK(engine.enemy(1).currentHp() == 10);
+    CHECK(engine.player().potionAt(0) == nullptr);
+}
+
+// Energy above the maximum (potion, Seeing Red) lasts for the turn only: the next turn starts at MaxEnergy.
+TEST_CASE("Energy_AboveMaxIsResetToMaxNextTurn") {
+    Battle b;
+    b.addCards(10, strike);
+    b.player.addPotion(potion("binh_nang_luong", Targeting::Self, std::make_unique<GainEnergyEffect>(2)));
+    b.enemies.push_back(slime());
+    CombatEngine& engine = b.start();
+    REQUIRE(engine.execute(UsePotionCommand(0)) == CommandResult::Ok);
+    REQUIRE(engine.player().currentEnergy() == 5);
+
+    REQUIRE(engine.execute(EndTurnCommand{}) == CommandResult::Ok);
+
+    CHECK(engine.phase() == BattlePhase::PlayerTurn);
+    CHECK(engine.player().currentEnergy() == 3);
+}
+
+// A draw effect respects the hand limit: the cards that do not fit stay in the draw pile, none is lost.
+TEST_CASE("DrawEffect_StopsAtHandLimit_NoCardLost") {
+    Battle b;
+    b.addCards(20, [] { return drawCard(3); });
+    b.enemies.push_back(slime());
+    CombatEngine& engine = b.start();
+
+    for (int i = 0; i < 3; ++i) REQUIRE(engine.execute(PlayCardCommand(0)) == CommandResult::Ok);
+
+    CHECK(b.hand() == 10);  // 5 -> 7 -> 9 -> 8 + 2 (limit)
+    CHECK(b.pile(Pile::Draw) + b.hand() + b.pile(Pile::Discard) + b.pile(Pile::Exhaust) == 20);
+}

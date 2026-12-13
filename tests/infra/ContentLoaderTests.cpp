@@ -273,3 +273,22 @@ TEST_CASE("Loader_RejectsWrongFieldType") {
     const DataLoadError e = loadError(data.path());
     CHECK(e.pointer() == "/enemies/0/maxHp");
 }
+
+// A relic is held once: a duplicate starting relic must fail at load, not when the player starts a new run.
+TEST_CASE("Loader_RejectsDuplicateStartingRelic") {
+    DataCopy data;
+    data.patch("config.json", R"("startingRelics": [])", R"("startingRelics": ["demon_blood", "demon_blood"])");
+    const DataLoadError e = loadError(data.path());
+    CHECK(e.file() == "config.json");
+    CHECK(e.pointer() == "/player/startingRelics/1");
+}
+
+// A relic option is dropped once its tier is exhausted; an event with relic options only could then offer
+// nothing and lock the run on that stage, so it is rejected at load.
+TEST_CASE("Loader_RejectsEventWithOnlyRelicOptions") {
+    DataCopy data;
+    data.patch("stages.json", R"(, {"type": "gold", "value": 50, "label": "Nhận {value} Vàng"})", "");
+    const DataLoadError e = loadError(data.path());
+    CHECK(e.file() == "stages.json");
+    CHECK(e.pointer() == "/stages/2");
+}

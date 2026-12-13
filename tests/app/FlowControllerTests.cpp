@@ -451,3 +451,81 @@ TEST_CASE("UiText status tooltips state the data-driven multipliers") {
     CHECK(app::text::vulnerableTip(1.5) == "Dễ tổn thương (Vulnerable): nhận thêm 50% sát thương");
     CHECK(app::text::weakTip(0.6) == "Yếu (Weak): gây ít hơn 40% sát thương");
 }
+
+// ---------------- Repeated requests before the scene is replaced ----------------
+// Scene changes are applied at the end of the frame, so a screen can ask twice (key + click, double click).
+// Only the stage that screen was opened for may be completed.
+
+TEST_CASE("ShopController leave twice completes only the shop stage") {
+    AppFixture f;
+    RunSetup setup;
+    setup.stage = 7;
+    f.startAt(setup);
+    app::ShopController shop(f.app, f.run, f.nav);
+    shop.leave();
+    CHECK_NOTHROW(shop.leave());
+    CHECK(f.run.session().currentStage() == 8);
+    CHECK_FALSE(f.run.session().node(8).isCompleted());
+    CHECK(f.nav.calls == std::vector<Call>{{"replace", SceneId::Map}});
+}
+
+TEST_CASE("RestSiteController and EventController continue twice complete one stage each") {
+    AppFixture f;
+    RunSetup setup;
+    setup.stage = 9;
+    f.startAt(setup);
+    app::RestSiteController rest(f.app, f.run, f.nav);
+    REQUIRE(rest.rest() == core::RestResult::Ok);
+    rest.continueToMap();
+    CHECK_NOTHROW(rest.continueToMap());
+    CHECK(f.run.session().currentStage() == 10);
+    CHECK(f.run.session().status() == core::RunStatus::InProgress);
+
+    AppFixture g;
+    setup.stage = 3;
+    g.startAt(setup);
+    app::EventController event(g.app, g.run, g.nav);
+    REQUIRE(event.choose(0));
+    event.continueToMap();
+    CHECK_NOTHROW(event.continueToMap());
+    CHECK(g.run.session().currentStage() == 4);
+    CHECK(g.nav.calls == std::vector<Call>{{"replace", SceneId::Map}});
+}
+
+TEST_CASE("RewardController confirm twice grants the reward once and completes one stage") {
+    AppFixture f;
+    winAt(f, 1);
+    app::RewardController reward(f.app, f.run, f.nav);
+    const int gold = f.run.session().gold() + reward.reward().gold();
+    reward.chooseCard(0);
+    reward.confirm();
+    CHECK_NOTHROW(reward.confirm());
+    CHECK_NOTHROW(reward.skipCard());
+    CHECK(f.run.session().gold() == gold);
+    CHECK(f.run.session().player().deckSize() == 11);
+    CHECK(f.run.session().currentStage() == 2);
+    CHECK(f.nav.calls == std::vector<Call>{{"replace", SceneId::Map}});
+}
+
+// ---------------- Save fidelity (spec 4.3, UC01) ----------------
+
+TEST_CASE("Continue rebuilds the same shop stock from the saved seed") {
+    AppFixture f;
+    RunSetup setup;
+    setup.stage = 7;
+    f.startAt(setup);
+    const auto stock = [&f] {
+        app::ShopController shop(f.app, f.run, f.nav);
+        std::vector<std::string> ids;
+        for (std::size_t i = 0; i < shop.offerCount(); ++i) ids.push_back(shop.offer(i).id());
+        return ids;
+    };
+    const std::vector<std::string> before = stock();
+    REQUIRE(before.size() == 9);  // 5 cards + 2 potions + 2 relics
+
+    app::MainMenuController menu(f.app, f.run, f.nav);  // back at the menu: the run is dropped
+    menu.refresh();
+    REQUIRE(menu.canContinue());
+    menu.continueRun();
+    CHECK(stock() == before);
+}

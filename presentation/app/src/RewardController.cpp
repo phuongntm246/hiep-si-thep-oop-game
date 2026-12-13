@@ -36,6 +36,7 @@ void RewardController::skipCard() {
 
 void RewardController::confirm() {
     if (!reward_) throw std::logic_error("RewardController: no reward in summary mode");
+    if (reward_->isClaimed()) return;  // repeated confirm before the scene is replaced: already granted
     services_.game.rewards().claim(run_.session(), *reward_, chosen_);
     flow_.completeStage();
 }

@@ -176,3 +176,16 @@ TEST_CASE("Status_ZeroStacksIgnored") {
     d.applyStatus(status(StatusType::Weak, 0));
     CHECK(d.statuses().empty());
 }
+
+// Multipliers are data: a product that is a whole number in decimal must not lose a point to binary rounding.
+TEST_CASE("Damage_DataMultipliersDoNotLoseAPointToBinaryRounding") {
+    Dummy attacker(50), defender(50), plain(50), fragile(50);
+    const CombatRules custom(5, 10, 0.7, 1.25);
+    attacker.applyStatus(makeStatus(StatusType::Weak, 1, custom));
+    defender.applyStatus(makeStatus(StatusType::Vulnerable, 1, custom));
+    fragile.applyStatus(makeStatus(StatusType::Vulnerable, 1, CombatRules(5, 10, 0.75, 1.4)));
+
+    CHECK(DamageCalculator::compute(24, &attacker, defender) == 21);  // 24 * 0.7 * 1.25
+    CHECK(DamageCalculator::compute(45, nullptr, fragile) == 63);     // 45 * 1.4
+    CHECK(DamageCalculator::compute(5, &attacker, plain) == 3);       // 3.5 still floors
+}

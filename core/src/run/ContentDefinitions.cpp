@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -109,6 +110,11 @@ StageDefinition::StageDefinition(int index, NodeType type, std::string title, st
         throw std::invalid_argument("Stage shop: required for Shop nodes and forbidden otherwise");
     if ((type_ == NodeType::EventTreasure) == eventOptions_.empty())
         throw std::invalid_argument("Stage event: options required for EventTreasure nodes and forbidden otherwise");
+    // A relic option disappears once the player owns every relic of its tier; the chest must still offer something.
+    if (type_ == NodeType::EventTreasure &&
+        std::none_of(eventOptions_.begin(), eventOptions_.end(),
+                     [](const EventOptionSpec& option) { return option.kind() == EventOptionKind::Gold; }))
+        throw std::invalid_argument("Stage event: needs at least one gold option (relic options can run out)");
 }
 
 const ShopLayout& StageDefinition::shop() const {

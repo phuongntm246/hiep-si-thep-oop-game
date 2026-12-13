@@ -7,11 +7,17 @@
 
 namespace game::core {
 
+namespace {
+// Absorbs binary rounding of data-driven multipliers (24 x 0.7 x 1.25 is 20.999999999999996 as a double, not 21)
+// so the single floor never drops a point the decimal product does not lose.
+constexpr double kRoundingSlack = 1e-9;
+}  // namespace
+
 int DamageCalculator::compute(int base, const Combatant* attacker, const Combatant& defender) {
     double damage = std::max(0, base + (attacker ? attacker->flatDamageBonus() : 0));
     if (attacker) damage *= attacker->outgoingMultiplier();
     damage *= defender.incomingMultiplier();
-    return static_cast<int>(std::floor(damage));
+    return static_cast<int>(std::floor(damage + kRoundingSlack));
 }
 
 }  // namespace game::core

@@ -52,7 +52,8 @@ private:
 };
 
 // Data record for one map stage (stages.json). Invariants: index >= 1; enemies non-empty exactly for
-// combat nodes; a shop layout exactly for Shop nodes; event options non-empty exactly for EventTreasure.
+// combat nodes; a shop layout exactly for Shop nodes; event options non-empty exactly for EventTreasure, and
+// at least one of them is a gold option (a relic option is omitted when its tier is exhausted).
 class StageDefinition final {
 public:
     StageDefinition(int index, NodeType type, std::string title, std::vector<std::string> enemyIds,

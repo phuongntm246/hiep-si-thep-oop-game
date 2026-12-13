@@ -33,8 +33,10 @@ void StageFlow::finishBattle(const core::CombatEngine& engine) {
 }
 
 void StageFlow::completeStage() {
+    if (stageCompleted_) return;
     core::RunSession& session = run_.session();
     session.completeCurrentStage();
+    stageCompleted_ = true;
     if (session.isFinished()) {
         persist([this] { saves_.erase(); });  // the run is won: nothing left to continue
         nav_.replace(SceneId::Result);

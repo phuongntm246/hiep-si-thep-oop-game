@@ -386,8 +386,13 @@ std::unique_ptr<ContentDatabase> JsonContentParser::load() const {
     const std::vector<JsonValue> deckNodes = player.at("startingDeck").items();
     for (const JsonValue& entry : deckNodes)
         requireKnown(entry.at("id"), database->hasCard(entry.at("id").text()), "thẻ bài", entry.at("id").text());
-    if (const std::optional<JsonValue> relicNodes = player.find("startingRelics"))
-        for (const JsonValue& id : relicNodes->items()) requireKnown(id, database->hasRelic(id.text()), "di vật", id.text());
+    if (const std::optional<JsonValue> relicNodes = player.find("startingRelics")) {
+        std::set<std::string> startingRelics;  // a relic is held once: a duplicate would only fail at "Chơi mới"
+        for (const JsonValue& id : relicNodes->items()) {
+            requireKnown(id, database->hasRelic(id.text()), "di vật", id.text());
+            requireUnique(startingRelics, id, id.text());
+        }
+    }
     if (const std::optional<JsonValue> potionNodes = player.find("startingPotions"))
         for (const JsonValue& id : potionNodes->items()) requireKnown(id, database->hasPotion(id.text()), "bình thuốc", id.text());
 

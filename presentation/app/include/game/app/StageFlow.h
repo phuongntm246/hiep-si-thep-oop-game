@@ -20,6 +20,8 @@ public:
     // After a battle has ended: records victory/defeat on the run; defeat erases the save. Opens Result.
     void finishBattle(const core::CombatEngine& engine);
     // Current node done: completes it; run won -> erase save + Result; otherwise auto-save + Map.
+    // One flow serves one screen, so only its first request counts: a repeated one in the same frame (key and
+    // click together, a second click before the scene is replaced) must not complete the next stage as well.
     void completeStage();
     // Resets to MainMenu. The run itself is dropped by MainMenuController, i.e. only after the scene stack is
     // cleared: scenes below an overlay are still drawn this frame and borrow the run (the last auto-save stays).
@@ -32,6 +34,7 @@ private:
     ActiveRun& run_;
     const infra::ISaveRepository& saves_;
     SceneNavigator& nav_;
+    bool stageCompleted_ = false;
 };
 
 }  // namespace game::app

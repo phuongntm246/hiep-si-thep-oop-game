@@ -155,3 +155,23 @@ TEST_CASE("Phased_DeadBossNoSwitch") {
     CHECK(ctx.phaseReports().empty());
     CHECK(player.currentHp() == 80);
 }
+
+// The loader accepts an on-enter effect aimed at "the enemy"; like an enemy move's, it must reach the player
+// instead of silently doing nothing.
+TEST_CASE("Phased_OnEnterEffectAimedAtEnemyHitsThePlayer") {
+    Player player = makePlayer();
+    auto phased = std::make_unique<PhasedAI>(
+        std::make_unique<SequenceAI>(std::vector<EnemyMove>{}, moves(defendMove(15))),
+        std::make_unique<SequenceAI>(std::vector<EnemyMove>{}, moves(defendMove(15))), 75,
+        effects(std::make_unique<ApplyStatusEffect>(StatusType::Weak, 2, EffectTarget::Enemy)));
+    Enemy boss("boss", "Boss", 150, std::move(phased));
+    FakeCombatContext ctx(player, {&boss}, standardRules());
+
+    boss.decideNextMove();
+    boss.takeDamage(80);
+    boss.executeMove(ctx);
+
+    REQUIRE(player.findStatus(StatusType::Weak) != nullptr);
+    CHECK(player.findStatus(StatusType::Weak)->stacks() == 2);
+    CHECK(boss.findStatus(StatusType::Weak) == nullptr);
+}
