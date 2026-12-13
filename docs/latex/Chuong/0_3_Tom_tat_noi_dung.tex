@@ -1,0 +1,23 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\begin{center}
+    \Large{\textbf{TÓM TẮT NỘI DUNG ĐỒ ÁN}}\\
+\end{center}
+\vspace{1cm}
+Học phần \TenHocPhan{} yêu cầu mỗi nhóm xây dựng một phần mềm để chứng minh rằng mình vận dụng đúng bốn tính chất hướng đối tượng, các nguyên lý SOLID và các mẫu thiết kế. Đề tài của nhóm là \textit{Hiệp Sĩ Thép}, một game thẻ bài chơi một người theo kiểu \textit{Slay the Spire}. Người chơi leo 10 tầng, gồm 6 trận đấu (trong đó có một quái Tinh anh và một Trùm hai pha), một rương kho báu, hai lửa trại và một cửa hàng. Game tự lưu sau mỗi tầng.
+
+Nhóm chọn C++17 với thư viện đồ họa raylib, vì C++ buộc người viết phải tự quyết định rõ ai sở hữu đối tượng nào và đối tượng sống bao lâu. Mã được chia thành ba tầng, chỉ phụ thuộc theo một chiều: tầng \textit{core} chứa luật chơi và không đọc tệp, không vẽ; tầng \textit{infrastructure} đọc dữ liệu JSON, tạo đối tượng, lưu và nạp tiến trình; tầng \textit{presentation} lo màn hình. Mọi con số của luật chơi nằm trong 7 tệp JSON, nên đổi chỉ số hay thêm lá bài không cần biên dịch lại. Trong thiết kế có dùng các mẫu Strategy, State, Observer, Command, Factory Method và Template Method.
+
+Sản phẩm đáp ứng đủ 10 màn chơi, 16 thực thể, 18 lớp/interface và 8 Use Case của đặc tả, kể cả mọi luồng ngoại lệ. Bộ kiểm thử tự động có 409 ca với 192.321 phép kiểm, tất cả đều đạt, và bản build không có cảnh báo nào. Trong đó có 141 ca nghiệm thu bám theo từng mục của đặc tả, cùng các bài cho máy chơi ngẫu nhiên hàng chục nghìn lệnh để tìm lỗi mà người viết không nghĩ tới. Đợt rà soát cuối tìm và sửa 7 lỗi. Báo cáo cũng ghi lại 13 chỗ đặc tả tự mâu thuẫn và quyết định của nhóm cho từng chỗ.
+
+Qua đồ án, nhóm rèn được kỹ năng chia một bài toán thành các lớp có trách nhiệm rõ ràng, dùng interface để tách các phần của hệ thống, và dùng kiểm thử tự động để chứng minh phần mềm làm đúng yêu cầu. Hướng phát triển gồm bản đồ rẽ nhánh, thêm nhân vật và trạng thái mới, hoàn tác nước đi và lưu giữa trận.
+
+\begin{flushright}
+Sinh viên thực hiện\\
+\begin{tabular}{@{}c@{}}
+\textit{(Ký và ghi rõ họ tên)}
+\end{tabular}
+\end{flushright}
+
+\end{document}

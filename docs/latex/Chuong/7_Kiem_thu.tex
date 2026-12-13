@@ -1,0 +1,148 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\section{Chiến lược kiểm thử}
+\label{section:test-strategy}
+Bộ kiểm thử dùng thư viện doctest~\cite{doctest}, build thành \code{game_tests.exe}, và không bao giờ dùng raylib. Nhờ đó bộ kiểm thử chạy được cả trên máy không có màn hình. Các lớp kiểm thử được xếp từ nhỏ đến lớn trong Bảng \ref{tab:testlayers}.
+
+{\small
+\begin{longtable}{|L{3.2cm}|L{3.6cm}|L{6.8cm}|}
+	\caption{Các lớp kiểm thử}\label{tab:testlayers}\\
+	\hline
+	\textbf{Lớp kiểm thử} & \textbf{Thư mục} & \textbf{Kiểm tra gì} \\ \hline
+	\endfirsthead
+	\hline
+	\textbf{Lớp kiểm thử} & \textbf{Thư mục} & \textbf{Kiểm tra gì} \\ \hline
+	\endhead
+	\hline
+	\endfoot
+	\hline
+	\endlastfoot
+	Đơn vị --- luật chiến đấu & \code{tests/core/} & Công thức sát thương và làm tròn, trạng thái và cách giảm dần, từng hiệu ứng bài, các chồng bài và xáo lại, từng kiểu AI, bộ máy trận đấu và thứ tự sự kiện. \\ \hline
+	Đơn vị --- tiến trình & \code{tests/run/} & Quy tắc bản đồ, cửa hàng (kể cả mọi lý do từ chối), trạm nghỉ, phần thưởng, kho báu. \\ \hline
+	Hạ tầng & \code{tests/infra/} & Nạp JSON thật, các tệp lưu và cài đặt cố tình làm hỏng, factory, lưu rồi đọc lại. \\ \hline
+	Tầng app & \code{tests/app/} & Ngăn xếp màn hình, các controller, kéo-thả, hàng đợi hoạt cảnh, \code{StageFlow} (kể cả khi ghi tệp lưu lỗi). \\ \hline
+	Chạy trọn lượt không cửa sổ & \code{tests/app/FullRunTests.cpp} & Một bot đi hết 10 tầng qua đúng các controller và ngăn xếp màn hình của game; tiếp tục giữa chừng khôi phục đúng trạng thái; thua thì tệp lưu bị xóa. \\ \hline
+	Chơi ngẫu nhiên, kiểm tra bất biến & \code{tests/app/RandomPlayInvariantTests.cpp} & Một ``người chơi'' chọn lệnh ngẫu nhiên, kể cả lệnh sai, với dữ liệu thật; sau \textbf{mỗi} lệnh kiểm tra những điều luôn phải đúng. \\ \hline
+	Nghiệm thu theo đặc tả & \code{tests/acceptance/} & Bám từng mục của đặc tả: 6 loại nút, 10 màn, quy tắc chuyển màn, 16 thực thể, từng bước và từng luồng ngoại lệ của UC01--UC08, quan hệ «include»/«extend», giá trị biên. \\ \hline
+	Săn lỗi bằng chơi ngẫu nhiên & \code{tests/acceptance/FuzzInvariantTests.cpp} & Bot tự chơi hàng trăm lượt, kể cả bot cố tình ra lệnh sai; sau mỗi lệnh kiểm tra các bất biến. Có cả bài sửa bừa tệp lưu rồi nạp lại. \\
+\end{longtable}
+}
+
+Tên mỗi ca nghiệm thu bắt đầu bằng mã yêu cầu, ví dụ \code{UC03-E1} (luồng ngoại lệ 1 của UC03) hay \code{S4.2-M10} (màn 10 trong mục 4.2 của đặc tả). Vì vậy, khi một ca thất bại, dòng đầu của thông báo lỗi đã chỉ đúng mục bị vi phạm.
+
+\subsection{Kỹ thuật giúp kiểm thử ổn định}
+\begin{itemize}
+	\item \textbf{Ngẫu nhiên có kiểm soát.} Mọi chỗ cần số ngẫu nhiên đều nhận interface \code{IRandom}. Kiểm thử truyền vào một nguồn giả trả về dãy số định trước, nên kết quả xáo bài và lựa chọn của AI lặp lại được.
+	\item \textbf{Bản giả thay cho tệp.} \code{FakeSaveRepository} thay cho \code{save.json}; \code{FakeCombatContext} thay cho cả trận đấu khi kiểm thử một hiệu ứng riêng lẻ.
+	\item \textbf{Dùng dữ liệu thật.} Kiểm thử hạ tầng và kiểm thử chạy trọn lượt nạp chính các tệp \code{data/*.json} của game, nên sửa sai dữ liệu cũng làm kiểm thử thất bại.
+	\item \textbf{Kiểm tra tính lặp lại.} Ca {\mathchardef\UrlBreakPenalty=300 \code{FullRun_ContinueMidRunRestoresExactState}} cho bot chơi một lượt liền mạch, rồi chơi lại cùng seed nhưng thoát giữa chừng và \textit{Tiếp tục} từ \code{save.json}; hai lần phải cho cùng kết quả tổng kết. Ca này bắt được mọi trường hợp lưu thiếu dữ liệu.
+	\item \textbf{Kiểm tra bất biến bằng cách chơi ngẫu nhiên.} Các ca có đáp số cụ thể chỉ bắt được tình huống người viết đã nghĩ tới. Ca chơi ngẫu nhiên chạy 60 hành trình với seed cố định, bộ bài gồm mọi lá trong dữ liệu, và người chơi bấm bừa: chỉ số lá bài ngoài phạm vi, nhắm kẻ địch đã chết, đánh khi thiếu năng lượng. Sau mỗi lệnh, ca này kiểm tra: tổng số lá ở bốn chồng bằng số lá của bộ bài; tay không quá giới hạn; máu nằm trong khoảng từ 0 đến máu tối đa; Giáp và năng lượng không âm; lệnh bị từ chối thì không đổi bất cứ thứ gì.
+	\item \textbf{Kiểm tra hình ảnh bằng kịch bản.} Tầng vẽ không có kiểm thử tự động, nhưng chế độ \code{--script} cho phép phát lại một chuỗi thao tác và chụp ảnh, để so bằng mắt.
+	\item \textbf{Công cụ cân bằng.} \code{tools/balance_sim} dùng chung bot với bộ kiểm thử để tự chơi hàng trăm lượt với dữ liệu thật và in tỉ lệ thắng; dùng sau mỗi lần chỉnh số trong JSON.
+\end{itemize}
+
+\textbf{Cách chạy.} Lệnh \texttt{build\textbackslash{}debug\textbackslash{}bin\textbackslash{}game\_tests.exe} chạy toàn bộ bộ kiểm thử. Thêm \texttt{-tc="UC03*"} để chỉ chạy các ca của một yêu cầu, hoặc \texttt{-sf="*acceptance*"} để chỉ chạy bộ nghiệm thu.
+
+\section{Kết quả kiểm thử}
+\label{section:test-results}
+\textbf{Lần chạy cuối (bản Debug): 409 ca kiểm thử, 192.321 phép kiểm, tất cả đều đạt; build không có cảnh báo nào.} Bảng \ref{tab:testcounts} chia số ca theo nhóm.
+
+\begin{table}[H]
+	\centering
+	\small
+	\caption{Số ca kiểm thử theo nhóm}
+	\label{tab:testcounts}
+	\begin{tabular}{|l|L{6.8cm}|r|}
+		\hline
+		\textbf{Thư mục} & \textbf{Nội dung} & \textbf{Số ca} \\ \hline
+		\code{tests/core/} & Luật chiến đấu & 91 \\ \hline
+		\code{tests/run/} & Tiến trình lượt chơi & 53 \\ \hline
+		\code{tests/infra/} & Dữ liệu, factory, lưu/nạp & 56 \\ \hline
+		\code{tests/app/} & Màn hình, controller, chạy trọn lượt & 68 \\ \hline
+		\code{tests/acceptance/} & Nghiệm thu theo đặc tả và săn lỗi & 141 \\ \hline
+		\multicolumn{2}{|r|}{\textbf{Tổng}} & \textbf{409} \\ \hline
+	\end{tabular}
+\end{table}
+
+Bảng \ref{tab:fuzz} cho thấy độ sâu của các bài chơi ngẫu nhiên trong bộ nghiệm thu.
+
+\begin{table}[H]
+	\centering
+	\small
+	\caption{Quy mô và kết quả các bài chơi ngẫu nhiên}
+	\label{tab:fuzz}
+	\begin{tabular}{|L{5.2cm}|L{4cm}|L{4.2cm}|}
+		\hline
+		\textbf{Bài} & \textbf{Quy mô} & \textbf{Kết quả} \\ \hline
+		Bot chỉ ra lệnh hợp lệ, chọn ngẫu nhiên & 200 lượt chơi, 20.753 lệnh & Không vi phạm bất biến nào \\ \hline
+		Bot phá rối (chỉ số sai, mục tiêu sai, ô trống) & 200 lượt chơi, 42.350 lệnh, trong đó 18.183 lệnh bị từ chối & Không sập; lệnh bị từ chối không đổi trạng thái \\ \hline
+		Bot ``tham lam'' chơi qua đúng ngăn xếp màn hình và controller & 100 lượt chơi & 90 lượt thắng; bất biến giữ ở mọi khung hình \\ \hline
+		Bắt đầu từ tầng 8 với bộ bài mạnh để tới được Trùm & 120 lượt chơi & 119 lần Trùm đổi pha, mỗi trận chỉ đổi một lần \\ \hline
+		Sửa ngẫu nhiên nội dung \code{save.json} & 250 tệp & Hoặc bị nhận là hỏng, hoặc nạp ra lượt chơi hợp lệ; không sập \\ \hline
+	\end{tabular}
+\end{table}
+
+\section{Ma trận truy vết yêu cầu}
+\label{section:test-matrix}
+Ma trận truy vết nối từng yêu cầu của đặc tả với các ca kiểm thử chứng minh nó. Bản đầy đủ nằm trong tệp \code{docs/TEST-MATRIX.md} của dự án. Bảng \ref{tab:matrix-uc03} là một trích đoạn cho UC03 (đánh thẻ bài).
+
+{\small
+\begin{longtable}{|L{4.4cm}|L{9.2cm}|}
+	\caption{Trích ma trận truy vết: UC03 --- Đánh thẻ bài}\label{tab:matrix-uc03}\\
+	\hline
+	\textbf{Bước / luồng} & \textbf{Ca kiểm thử (tệp UseCaseTests.cpp)} \\ \hline
+	\endfirsthead
+	\hline
+	\textbf{Bước / luồng} & \textbf{Ca kiểm thử} \\ \hline
+	\endhead
+	\hline
+	\endfoot
+	\hline
+	\endlastfoot
+	1--2. Kéo-thả, gửi \code{PlayCardCommand} & \textit{UC03-1..2 kéo-thả lá bài từ Hand vào mục tiêu hợp lệ gửi PlayCardCommand tới CombatEngine} \\ \hline
+	3--5. Kiểm tra và trừ năng lượng, gỡ bài, chạy hiệu ứng, vào chồng bỏ & \textit{UC03-3..5 đủ năng lượng: trừ Energy - gỡ bài khỏi Hand - chạy hiệu ứng - bài vào DiscardPile} \\ \hline
+	4. Hiệu ứng chạy tuần tự & \textit{UC03-4 hiệu ứng chạy tuần tự theo danh sách: Bash gây 8 rồi mới gắn Vulnerable - Iron Wave Giáp rồi đánh} \\ \hline
+	5. Bài Tiêu hao vào chồng loại & \textit{UC03-5 lá bài có Exhaust (và mọi lá Power) vào ExhaustPile thay vì DiscardPile} \\ \hline
+	6. Kiểm tra kết thúc trận («include» UC06) & \textit{UC03-6 / S6.3-include: hạ quái cuối bằng thẻ bài thì kiểm tra kết thúc trận chuyển ngay sang Victory} \\ \hline
+	Ngoại lệ 1: thiếu năng lượng & \textit{UC03-E1 thiếu năng lượng (CurrentEnergy $<$ Cost): từ chối lệnh và trả bài về tay} \\ \hline
+	Ngoại lệ 1: đang lượt quái & \textit{UC03-E1 đang lượt quái (EnemyTurnState): mọi PlayCardCommand bị từ chối} \\ \hline
+	Ngoại lệ 2: chồng rút cạn («extend») & \textit{UC03-E2 / S6.3-extend: rút thêm bài khi DrawPile cạn thì xào DiscardPile thành DrawPile mới rồi rút tiếp} \\ \hline
+	Mục tiêu hoặc vị trí bài sai & \textit{UC03 mục tiêu hoặc vị trí bài không hợp lệ: từ chối và không đổi trạng thái} \\
+\end{longtable}
+}
+
+Các quyết định ở mục \ref{section:decisions} cũng được giữ cố định bằng ca kiểm thử. Ví dụ, ngưỡng chuyển pha của Trùm có ca biên riêng: ở 76 máu Trùm chưa đổi pha, ở 75 và 74 thì đổi, và chỉ đổi một lần.
+
+\section{Đợt rà soát mã cuối cùng}
+\label{section:audit}
+Trước khi nộp, toàn bộ ba tầng \code{core}, \code{infrastructure}, \code{presentation/app} và thư mục \code{data} được đọc lại và đối chiếu từng mục với đặc tả. Kết quả: không yêu cầu nào không đạt. Đợt rà soát tìm ra bảy lỗi; lỗi 6 và 7 do chính bộ kiểm thử nghiệm thu phát hiện, không phải do đọc mã. Năm lỗi đầu không lộ ra với dữ liệu đang phát hành, nhưng sẽ xuất hiện khi ai đó chỉnh dữ liệu hoặc bấm rất nhanh; lỗi 6 và 7 thì người chơi gặp được trong một lượt chơi bình thường. Cả bảy đã được sửa, và mỗi lỗi có một ca kiểm thử riêng để lỗi không quay lại (Bảng \ref{tab:audit}).
+
+{\small
+\begin{longtable}{|c|L{4.2cm}|L{3.8cm}|L{4.8cm}|}
+	\caption{Bảy lỗi tìm ra trong đợt rà soát cuối}\label{tab:audit}\\
+	\hline
+	\textbf{\#} & \textbf{Lỗi} & \textbf{Hậu quả nếu không sửa} & \textbf{Cách sửa} \\ \hline
+	\endfirsthead
+	\hline
+	\textbf{\#} & \textbf{Lỗi} & \textbf{Hậu quả} & \textbf{Cách sửa} \\ \hline
+	\endhead
+	\hline
+	\endfoot
+	\hline
+	\endlastfoot
+	1 & Yêu cầu ``hoàn thành tầng'' có thể đến hai lần trong một khung hình (Enter và chuột cùng lúc). & Bỏ qua luôn tầng kế tiếp, hoặc game sập. & \code{StageFlow::completeStage} chỉ nhận yêu cầu đầu tiên; \code{RewardController::confirm} bỏ qua khi thưởng đã nhận. \\ \hline
+	2 & Hiệu ứng ``vào pha 2'' của Trùm chạy mà không có mục tiêu. & Một dòng dữ liệu hợp lệ sẽ âm thầm không làm gì: một luật ẩn. & \code{PhasedAI::executeMove} truyền người chơi làm mục tiêu, giống mọi đòn của quái. \\ \hline
+	3 & Làm tròn xuống trên số thực nhị phân. & Tích đúng là 21 nhưng máy ra 20,99\ldots, người chơi mất 1 sát thương. & Cộng một lượng bù rất nhỏ trước khi làm tròn (mục \ref{section:data}). \\ \hline
+	4 & \code{config.json} khai báo hai Di vật khởi đầu trùng nhau vẫn nạp được. & Game sập khi bấm \textit{Chơi mới} thay vì báo lỗi lúc khởi động. & Bộ nạp từ chối ngay, chỉ đúng phần tử trùng. \\ \hline
+	5 & Một rương chỉ có lựa chọn Di vật vẫn nạp được. & Khi đã có hết Di vật nhóm đó, rương không còn lựa chọn và hành trình kẹt. & Tầng Kho báu bắt buộc có ít nhất một lựa chọn Vàng. \\ \hline
+	6 & Khi lưu, danh sách bình thuốc bị dồn lại, không giữ vị trí ô. & Dùng bình ở ô giữa rồi \textit{Tiếp tục} thì bình ở ô sau nhảy lên ô trước: nạp lại không ``nguyên trạng''. & \code{save.json} ghi bình theo từng ô, ô trống ghi \code{null}; khi nạp, bình về đúng ô. Tệp lưu cũ vẫn đọc được. \\ \hline
+	7 & Số trên ý định của quái không bằng sát thương thật khi Dễ tổn thương của người chơi chỉ còn 1 tầng. & Màn hình báo 12 mà thực nhận 8; người chơi tính Giáp sai. & \code{CombatEngine::previewIntentDamage} dùng hệ số \textit{sau} lần giảm cuối lượt. Luật chơi không đổi, chỉ con số xem trước được tính đúng. \\
+\end{longtable}
+}
+
+\textbf{Bài học rút ra.} Lỗi 2, 4, 5 đều thuộc loại ``dữ liệu hợp lệ về cú pháp nhưng mã xử lý sai hoặc sập muộn''. Khi luật chơi nằm trong dữ liệu, bộ nạp phải là nơi chặn mọi tổ hợp mà mã không xử lý được. Lỗi 7 cho thấy một hệ quả của quyết định ``trạng thái giảm ở cuối lượt của chính người mang'': mọi con số \textit{xem trước} phải tính theo thời điểm đòn đánh thật sự xảy ra, không phải thời điểm hiển thị.
+
+Một giới hạn đã biết và chưa sửa: bộ nạp bỏ qua khóa lạ ở các trường \textit{tùy chọn}, nên gõ sai tên một trường tùy chọn (ví dụ \texttt{"exhuast"}) không bị báo lỗi mà dùng giá trị mặc định. Trường bắt buộc, kiểu dữ liệu, khoảng giá trị, id tham chiếu và loại hiệu ứng hoặc AI thì đều được kiểm tra.
+
+\end{document}

@@ -1,0 +1,31 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+\begin{center}
+	\Large{\textbf{DANH MỤC THUẬT NGỮ}}\\
+\end{center}
+\vspace{0.5cm}
+\begin{longtable}{L{4cm} L{10cm}}
+	\hline
+	\textbf{Thuật ngữ} & \textbf{Nghĩa trong báo cáo này} \\ \hline
+	\endhead
+	Lớp (class) & Bản thiết kế của một loại đối tượng: gồm dữ liệu và các việc nó làm được. \\
+	Interface & Một bản ``hợp đồng'': chỉ liệt kê các việc phải làm được, không nói làm thế nào. Trong C++ là lớp chỉ có hàm thuần ảo. \\
+	Lớp trừu tượng & Lớp có sẵn một phần hành vi nhưng còn chỗ để trống cho lớp con điền; không tạo đối tượng trực tiếp được. \\
+	Hàm ảo (\texttt{virtual}) & Hàm mà lớp con được viết lại; khi gọi, chương trình tự chọn bản của đúng lớp con. \\
+	\texttt{private} / \texttt{public} & Chỉ bên trong lớp dùng được / bên ngoài cũng dùng được. \\
+	Tầng (layer) & Một nhóm mã có cùng nhiệm vụ. Dự án có ba tầng: core, infrastructure, presentation. \\
+	Phụ thuộc & A phụ thuộc B nghĩa là mã của A có dùng tới B; sửa B có thể làm hỏng A. \\
+	Mẫu thiết kế (Design Pattern) & Một cách sắp xếp lớp đã có tên, dùng cho một loại vấn đề hay gặp. \\
+	Màn hình (Scene) & Một trạng thái của ứng dụng: menu, bản đồ, trận đấu\ldots \\
+	Controller & Lớp quyết định điều gì xảy ra khi người chơi thao tác; không vẽ gì. \\
+	Ca kiểm thử (test case) & Một đoạn mã tự chạy một tình huống và so kết quả với đáp án. \\
+	Phép kiểm (assertion) & Một lần so sánh ``kết quả phải bằng X'' bên trong ca kiểm thử. \\
+	Bất biến (invariant) & Điều luôn phải đúng dù chơi kiểu gì, ví dụ máu không bao giờ âm. \\
+	Seed & Con số khởi đầu của bộ sinh ngẫu nhiên. Cùng seed thì cùng kết quả, nên lỗi tái hiện được. \\
+	Đặc tả & Tài liệu yêu cầu của học phần. Ký hiệu §4.2, UC03\ldots{} là số mục và mã Use Case trong đặc tả. \\
+	Giáp (Block) & Lượng sát thương được chặn trước khi trừ vào máu. \\
+	Di vật (Relic) & Vật phẩm có tác dụng bị động suốt hành trình. \\
+	Sức mạnh / Yếu / Dễ tổn thương & Ba trạng thái trong game (Strength / Weak / Vulnerable). \\
+	\hline
+\end{longtable}
+\end{document}

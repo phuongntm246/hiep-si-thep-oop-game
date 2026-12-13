@@ -1,0 +1,265 @@
+% =====================================================================
+% BÁO CÁO ĐỒ ÁN MÔN HỌC MI4090 — HIỆP SĨ THÉP
+% Dựng trên mẫu "Đồ án LaTeX based by SoICT" (ĐH Bách khoa Hà Nội).
+% Trình biên dịch: pdfLaTeX + Biber (mặc định của Overleaf).
+% Thông tin cá nhân (họ tên, MSSV, giảng viên...) sửa ở tệp ThongTin.tex.
+% =====================================================================
+\PassOptionsToPackage{obeyspaces,spaces}{url} % Giữ khoảng trắng trong tên mã (\code{...})
+\documentclass[a4paper, twoside]{report}
+\usepackage{scrextend} % Cung cấp thêm các lệnh mở rộng cho lớp tài liệu chuẩn.
+\changefontsizes{13pt} % Cỡ chữ 13 cho toàn văn bản.
+
+% =================== GÓI LỆNH BỐ CỤC & TRANG ===================
+\usepackage[top=2cm, bottom=2cm, left=3.5cm, right=2.5cm]{geometry}
+\usepackage{fancyhdr}
+\fancypagestyle{plain}{%
+	\fancyhf{}
+	\fancyfoot[RO,RE]{\thepage}
+	\renewcommand{\headrulewidth}{0pt}
+	\renewcommand{\footrulewidth}{0pt}}
+\setlength{\headheight}{18pt}
+
+\usepackage{pdflscape} % Trang ngang cho sơ đồ UML rộng
+\usepackage{setspace}
+\setstretch{1.1}
+\usepackage{afterpage}
+
+% =================== GÓI LỆNH HÌNH ẢNH, BẢNG, CHÚ THÍCH ===================
+\usepackage{graphicx}
+\graphicspath{{Hinhve/}{../Hinhve/}} % Ảnh UML trong Hinhve/uml, ảnh chụp màn hình trong Hinhve/screenshots
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{longtable} % Bảng dài, tự ngắt trang
+\usepackage{booktabs}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{capt-of}
+\captionsetup[table]{position=top}
+\counterwithin{figure}{chapter}
+\counterwithin{table}{chapter}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta}
+
+% =================== GÓI LỆNH TOÁN HỌC ===================
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\theoremstyle{definition}
+\newtheorem{example}{Ví dụ}[chapter]
+\counterwithin{equation}{chapter}
+
+% =================== GÓI LỆNH NGÔN NGỮ & FONT ===================
+\usepackage[utf8]{vietnam}
+\usepackage{times}
+\usepackage{indentfirst}
+
+% =================== GÓI LỆNH MỤC LỤC & TIÊU ĐỀ ===================
+\usepackage{titlesec}
+\usepackage{titletoc}
+\setcounter{secnumdepth}{3}
+
+% =================== GÓI LỆNH TÀI LIỆU THAM KHẢO ===================
+\usepackage[backend=biber, style=ieee]{biblatex}
+\addbibresource{Danh_sach_tai_lieu_tham_khao.bib}
+\DefineBibliographyStrings{english}{
+	bibliography = {TÀI LIỆU THAM KHẢO},
+}
+\usepackage{appendix}
+\renewcommand\appendixname{PHỤ LỤC}
+\renewcommand\appendixpagename{PHỤ LỤC}
+\renewcommand\appendixtocname{PHỤ LỤC}
+
+% =================== MÃ NGUỒN, ĐƯỜNG DẪN ===================
+\usepackage{listings}
+\input{lstlisting} % Thiết lập kiểu hiển thị mã C++ và JSON (không cần shell-escape)
+\usepackage{xurl}
+\usepackage{fancybox}
+
+% =================== GÓI LỆNH TIỆN ÍCH KHÁC ===================
+\usepackage{subfiles}
+\usepackage{enumitem}
+\setlist{itemsep=2pt, topsep=4pt}
+\usepackage[unicode]{hyperref}
+\input{ThongTin} % Họ tên, MSSV, giảng viên... (người dùng tự điền)
+\hypersetup{pageanchor=false, pdfborder={0 0 0}, pdftitle={Báo cáo đồ án MI4090 - Hiệp Sĩ Thép}, pdfsubject={Lập trình Hướng đối tượng}}
+\usepackage[all]{hypcap}
+
+% Tên tệp, tên lớp, tên hàm trong văn bản: chữ đơn cách, tự xuống dòng khi quá dài.
+\urlstyle{tt}
+\Urlmuskip=0mu
+% Ưu tiên ngắt tên dài ở dấu / . _ : ( ) và khoảng trắng; chỉ ngắt giữa chữ khi không còn cách khác.
+\def\UrlBigBreaks{\do\.\do\/\do\_\do\:\do\,\do\;\do\(\do\)\do\&\do\>\do\*\do\=}
+\def\UrlBreaks{\do\a\do\b\do\c\do\d\do\e\do\f\do\g\do\h\do\i\do\j\do\k\do\l\do\m\do\n\do\o\do\p\do\q\do\r\do\s\do\t\do\u\do\v\do\w\do\x\do\y\do\z\do\A\do\B\do\C\do\D\do\E\do\F\do\G\do\H\do\I\do\J\do\K\do\L\do\M\do\N\do\O\do\P\do\Q\do\R\do\S\do\T\do\U\do\V\do\W\do\X\do\Y\do\Z\do0\do1\do2\do3\do4\do5\do6\do7\do8\do9}
+\mathchardef\UrlBigBreakPenalty=0
+\mathchardef\UrlBreakPenalty=10000
+\makeatletter\def\Url@sppen{\UrlBigBreakPenalty}\makeatother
+% Trong bảng (cột hẹp) cho phép ngắt giữa tên dài.
+\AtBeginEnvironment{tabular}{\mathchardef\UrlBreakPenalty=300\relax}
+\AtBeginEnvironment{longtable}{\mathchardef\UrlBreakPenalty=300\relax} % ngắt ở khoảng trắng trong tên mã cũng được ưu tiên
+\setlength{\emergencystretch}{3em}
+\tolerance=1500 % cho phép giãn khoảng trắng thay vì ngắt giữa tên lớp
+% Cột bảng canh trái (không giãn chữ), dùng cho các bảng có nhiều tên lớp, tên tệp.
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\code}[1]{\nolinkurl{#1}}
+
+% ========== ĐỊNH NGHĨA LẠI CÁC TIÊU ĐỀ (Chương, Mục) ==========
+\titleformat{\chapter}[hang]{\centering\bfseries}{CHƯƠNG \thechapter. }{0pt}{}
+\titlespacing*{\chapter}{0pt}{-20pt}{20pt}
+
+\titleformat{\section}[hang]{\bfseries}{\thesection}{1em}{}
+\titlespacing*{\section}{0pt}{1.5ex plus 1ex minus .2ex}{1.5ex plus .2ex}
+
+\titleformat{\subsection}[hang]{\bfseries}{\thesubsection}{1em}{}
+\titlespacing*{\subsection}{0pt}{1.5ex plus 1ex minus .2ex}{1.5ex plus .2ex}
+
+\titleformat{\subsubsection}[hang]{\itshape}{\thesubsubsection}{1em}{}
+\titlespacing*{\subsubsection}{0pt}{1.5ex plus 1ex minus .2ex}{1.5ex plus .2ex}
+
+% ========== KHOẢNG CÁCH ĐOẠN ==========
+\setlength{\parskip}{6pt}
+\setlength{\parindent}{15pt}
+
+\begin{document}
+	
+	\subfile{Bia} % Phần bìa
+	\pagestyle{plain}
+	
+	\newpage
+	\pagenumbering{gobble}
+	\subfile{Chuong/0_1_De_tai_TN.tex} % Thông tin đồ án
+	
+	\newpage
+	\pagenumbering{gobble}
+	\subfile{Chuong/0_2_Loi_cam_on.tex}
+	
+	\newpage
+	\subfile{Chuong/0_3_Tom_tat_noi_dung.tex}
+	
+	\newpage
+	\subfile{Chuong/0_4_Tom_tat_noi_dung_English.tex}
+	
+	% --- CÁC TRANG DANH MỤC ---
+	\newpage
+	\renewcommand*\contentsname{MỤC LỤC}
+	
+	\titlecontents{chapter}
+	[0.0cm]
+	{\bfseries\vspace{0.3cm}}
+	{{\bfseries{\scshape}
+			CHƯƠNG \thecontentslabel.\ }}
+	{}
+	{\titlerule*[0.3pc]{.}\contentspage}
+	
+	\titlecontents{section}
+	[0.0cm]
+	{\vspace{0.3cm}}
+	{\thecontentslabel \ }
+	{}
+	{\titlerule*[0.3pc]{.}\contentspage}
+	
+	\titlecontents{subsection}
+	[1.0cm]
+	{\vspace{0.3cm}}
+	{\thecontentslabel \ }
+	{}
+	{\titlerule*[0.3pc]{.}\contentspage}
+	
+	\tableofcontents
+	\thispagestyle{empty}
+	\cleardoublepage
+	
+	\newpage
+	\renewcommand{\listfigurename}{DANH MỤC HÌNH VẼ}
+	{\let\oldnumberline\numberline
+		\renewcommand{\numberline}{Hình~\oldnumberline}
+		\listoffigures}
+	
+	\renewcommand{\listtablename}{DANH MỤC BẢNG BIỂU}
+	{\let\oldnumberline\numberline
+		\renewcommand{\numberline}{Bảng~\oldnumberline}
+		\listoftables}
+	
+	\newpage
+	\subfile{Chuong/0_5_Danh_muc_viet_tat.tex}
+	
+	\newpage
+	\subfile{Chuong/0_6_Thuat_ngu.tex}
+	
+	% --- NỘI DUNG CHÍNH ---
+	\newpage
+	\pagenumbering{arabic}
+	
+	\pagestyle{fancy}
+	\fancyhf{}
+	\fancyhead[RE, LO]{\leftmark}
+	\fancyfoot[RE, LO]{\thepage}
+	\renewcommand{\headrulewidth}{0.4pt}
+	
+	\chapter{GIỚI THIỆU ĐỀ TÀI}
+	\label{chapter:Introduction}
+	\subfile{Chuong/1_Gioi_thieu}
+	
+	\newpage
+	\chapter{PHÂN TÍCH YÊU CẦU}
+	\label{chapter:Requirements}
+	\subfile{Chuong/2_Phan_tich_yeu_cau}
+	
+	\newpage
+	\chapter{CÔNG NGHỆ SỬ DỤNG}
+	\label{chapter:Technology}
+	\subfile{Chuong/3_Cong_nghe}
+	
+	\newpage
+	\chapter{THIẾT KẾ HƯỚNG ĐỐI TƯỢNG}
+	\label{chapter:Design}
+	\subfile{Chuong/4_Thiet_ke}
+	
+	\newpage
+	\chapter{TRIỂN KHAI CÁC GIẢI PHÁP CHÍNH}
+	\label{chapter:Implementation}
+	\subfile{Chuong/5_Trien_khai}
+	
+	\newpage
+	\chapter{KẾT QUẢ ĐẠT ĐƯỢC}
+	\label{chapter:Results}
+	\subfile{Chuong/6_Ket_qua}
+	
+	\newpage
+	\chapter{KIỂM THỬ VÀ ĐÁNH GIÁ}
+	\label{chapter:Testing}
+	\subfile{Chuong/7_Kiem_thu}
+	
+	\newpage
+	\chapter{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
+	\label{chapter:Conclusion}
+	\subfile{Chuong/8_Ket_luan}
+	
+	\nocite{*}
+	\printbibliography[heading=bibintoc]
+	
+	\appendixpage
+	\appendices
+	\addappheadtotoc
+	
+	\titleformat{\chapter}[hang]{\centering\bfseries}{ \thechapter.\ }{0pt}{}[]
+	\titlespacing*{\chapter}{0pt}{-20pt}{20pt}
+	
+	\titlecontents{chapter}
+	[0.0cm]
+	{\bfseries\vspace{0.3cm}}
+	{{\bfseries{\scshape} \thecontentslabel.\ }}
+	{}
+	{\titlerule*[0.3pc]{.}\contentspage}
+	
+	\chapter{HƯỚNG DẪN SỬ DỤNG TÓM TẮT}
+	\label{appendix:Guide}
+	\subfile{Chuong/Phu_luc_A}
+	
+	\newpage
+	\chapter{CÂU HỎI VẤN ĐÁP THƯỜNG GẶP}
+	\label{appendix:QA}
+	\subfile{Chuong/Phu_luc_B}
+	
+\end{document}

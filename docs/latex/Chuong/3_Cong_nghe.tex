@@ -1,0 +1,49 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\section{Ngôn ngữ C++17}
+Nhóm chọn C++17 (biên dịch bằng GCC trong bộ MinGW-w64). C++ có đủ công cụ để thể hiện bốn tính chất OOP: \texttt{private}/\texttt{public} cho đóng gói, kế thừa lớp, hàm ảo cho đa hình và hàm thuần ảo cho lớp trừu tượng. Ngoài ra, C++ buộc người viết nói rõ \textit{ai sở hữu đối tượng nào}:
+\begin{itemize}
+	\item \texttt{std::unique\_ptr<T>} hoặc thành viên trực tiếp: đối tượng chứa \textit{sở hữu} đối tượng con, hai bên sống chết cùng nhau (quan hệ hợp thành trong UML).
+	\item Tham chiếu \texttt{T\&} hoặc con trỏ thường \texttt{T*}: chỉ \textit{mượn} đối tượng do nơi khác sở hữu (quan hệ tụ hợp hoặc liên kết).
+\end{itemize}
+Nhờ vậy, mỗi loại quan hệ UML trong đặc tả có một cách viết tương ứng rõ ràng trong mã (mục \ref{section:uml-relations}).
+
+\section{Thư viện và công cụ}
+Bảng \ref{tab:tools} liệt kê các thư viện và công cụ dùng trong đồ án.
+
+{\small
+\begin{longtable}{|L{3.4cm}|L{6.0cm}|L{4.1cm}|}
+	\caption{Thư viện, tài nguyên và công cụ}\label{tab:tools}\\
+	\hline
+	\textbf{Thành phần} & \textbf{Dùng để} & \textbf{Giấy phép} \\ \hline
+	\endfirsthead
+	\hline
+	\textbf{Thành phần} & \textbf{Dùng để} & \textbf{Giấy phép} \\ \hline
+	\endhead
+	\hline
+	\endfoot
+	\hline
+	\endlastfoot
+	raylib 6.2~\cite{raylib} & Cửa sổ, vẽ 2D, âm thanh, đọc chuột và phím. Chỉ tầng vẽ dùng. & zlib/libpng \\ \hline
+	nlohmann/json 3.12.0~\cite{nlohmannjson} & Đọc và ghi JSON. Chỉ tầng infrastructure dùng. & MIT \\ \hline
+	doctest 2.5.3~\cite{doctest} & Khung kiểm thử tự động. & MIT \\ \hline
+	CMake + Ninja & Cấu hình và build; hai chế độ \texttt{debug} và \texttt{release}. CMake tự tải raylib và kiểm tra mã băm SHA-256. & --- \\ \hline
+	PlantUML~\cite{plantuml} & Vẽ sơ đồ lớp. Công cụ \code{tools/gen_uml.py} đọc các tệp header thật để sinh sơ đồ. & --- \\ \hline
+	Phông chữ Be Vietnam Pro & Hiển thị tiếng Việt trong game. & SIL Open Font License 1.1 \\ \hline
+	Biểu tượng game-icons.net & Hình lá bài, quái, Di vật, bình thuốc, ý định. & CC BY 3.0 \\ \hline
+	Âm thanh tự tổng hợp & Tiếng bấm, đánh, thắng, thua (\code{tools/gen_sfx.py}). & CC0 1.0 \\
+\end{longtable}
+}
+
+\section{Cách build và chạy}
+Dự án dùng \texttt{CMakePresets} với hai chế độ \texttt{debug} và \texttt{release}. Sau khi build, thư mục \code{build/debug/bin} chứa hai tệp chạy:
+\begin{itemize}
+	\item \code{oop_game.exe}: game, cần thư mục \code{data/} và \code{assets/} nằm cạnh.
+	\item \code{game_tests.exe}: toàn bộ bộ kiểm thử tự động (chương \ref{chapter:Testing}).
+\end{itemize}
+Bản phát hành là tệp nén \code{OOPCardGame-win64.zip}, giải nén là chạy được, không cần cài đặt.
+
+Trình biên dịch được dùng như một lớp kiểm tra: build bật các cảnh báo \code{-Wall}, \code{-Wextra}, \code{-Wpedantic}, \code{-Wshadow}, \code{-Wnon-virtual-dtor} và \code{-Woverloaded-virtual}. Ba cảnh báo được nâng thành lỗi: thiếu \texttt{case} trong \texttt{switch} theo kiểu liệt kê, hàm thiếu \texttt{return}, và lớp đa hình thiếu destructor ảo. Lỗi cuối cùng rất quan trọng với OOP: nếu lớp cha không có destructor ảo, hủy một đối tượng lớp con qua con trỏ lớp cha sẽ không chạy destructor của lớp con.
+
+\end{document}

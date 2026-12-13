@@ -1,0 +1,38 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\section{Kết luận}
+Đồ án đã xây dựng hoàn chỉnh game thẻ bài \textit{Hiệp Sĩ Thép} theo đúng đặc tả của học phần \TenHocPhan: đủ 10 màn chơi, 16 thực thể, 18 lớp/interface và 8 Use Case kể cả mọi luồng ngoại lệ. So với các mục tiêu đặt ra ở chương \ref{chapter:Introduction}:
+\begin{enumerate}
+	\item \textbf{Bốn tính chất OOP} được thể hiện ở những chỗ mà thiếu chúng thì mã sẽ sai hoặc khó sửa: đóng gói giữ cho máu và Vàng luôn hợp lệ; kế thừa cho người chơi và quái dùng chung một công thức nhận sát thương; đa hình cho lá bài chạy hiệu ứng mà không cần \texttt{switch}; trừu tượng cho phép thay bản thật bằng bản giả khi kiểm thử (mục \ref{section:oop}).
+	\item \textbf{Mô hình lớp} khớp đặc tả; ba chỗ khác lời văn của đặc tả đều được giải thích (mục \ref{section:uml-relations}).
+	\item \textbf{SOLID và mẫu thiết kế} được dùng có lý do: mỗi mẫu giải một vấn đề cụ thể, và nhóm ghi rõ cả chỗ cố ý không thêm interface (mục \ref{section:SOLID}, \ref{section:patterns}).
+	\item \textbf{Giao diện và lưu trữ an toàn}: giao diện đồ họa có kéo-thả và hoạt cảnh; tệp lưu được ghi qua tệp tạm nên không hỏng khi mất điện, và được kiểm tra kỹ trước khi nạp (mục \ref{section:save}).
+\end{enumerate}
+
+Mục tiêu kỹ thuật riêng của nhóm, ``luật chơi chạy và kiểm thử được mà không cần cửa sổ'', cũng đạt được: 409 ca kiểm thử với 192.321 phép kiểm đều đạt, kể cả các bài cho máy tự chơi hàng trăm lượt.
+
+Qua đồ án, nhóm rút ra ba bài học chính. Thứ nhất, chia tầng và ép chiều phụ thuộc bằng công cụ build giúp lỗi không lan từ phần này sang phần khác. Thứ hai, đưa luật chơi vào dữ liệu làm game dễ cân bằng, nhưng bộ nạp dữ liệu phải chặn được mọi tổ hợp mà mã không xử lý được. Thứ ba, kiểm thử có đáp số cụ thể là cần nhưng chưa đủ; kiểm thử bất biến bằng cách chơi ngẫu nhiên đã tìm ra những lỗi mà người viết không nghĩ tới.
+
+\section{Hạn chế}
+\begin{itemize}
+	\item Bản đồ là một đường thẳng 10 tầng, không rẽ nhánh. Thứ tự và nội dung tầng đổi được trong \code{stages.json}, nhưng mỗi tầng chỉ có một nút.
+	\item Chỉ có một nhân vật và một loại sự kiện (rương kho báu).
+	\item Chỉ lưu ở ranh giới giữa hai tầng (đúng §4.3). Thoát giữa một trận thì lần sau bắt đầu lại trận đó.
+	\item Có ba loại trạng thái. Hàm \code{makeStatus} là chỗ duy nhất trong core còn \texttt{switch} theo loại trạng thái; thêm trạng thái mới phải thêm một \texttt{case} ở đó.
+	\item \code{IBattleCommand} mở cho lệnh ghép từ các thao tác sẵn có; một lệnh cần thao tác hoàn toàn mới thì phải thêm hàm vào \code{IBattleState} và cả bốn trạng thái.
+	\item Chỉ build và kiểm thử trên Windows 10/11 x64 với MinGW-w64.
+	\item Tầng vẽ không có kiểm thử tự động; hình ảnh được kiểm bằng mắt qua chế độ kịch bản. Mọi quyết định có luật đều nằm ở tầng app trở xuống, là phần có kiểm thử.
+	\item Bộ nạp dữ liệu chưa báo lỗi khi gõ sai tên một trường \textit{tùy chọn} trong JSON (mục \ref{section:audit}).
+	\item Tên một số lá bài giữ tiếng Anh như trong đặc tả (Strike, Defend, Bash, Iron Wave).
+\end{itemize}
+
+\section{Hướng phát triển}
+\begin{itemize}
+	\item \textbf{Bản đồ rẽ nhánh:} \code{RunSession} đã tách quy tắc ``nút nào vào được'' vào hàm \code{canEnter}, nên có thể đổi từ danh sách sang đồ thị mà không đụng tới trận đấu.
+	\item \textbf{Thêm nhân vật, sự kiện, trạng thái} (ví dụ Độc) bằng lớp con mới và dữ liệu mới.
+	\item \textbf{Hoàn tác nước đi và phát lại trận:} mẫu Command đã gói mỗi thao tác thành đối tượng, là nền để ghi lại lịch sử lệnh.
+	\item \textbf{Lưu giữa trận:} cần thêm phần tuần tự hóa trạng thái của \code{CombatEngine} và \code{DeckManager}.
+\end{itemize}
+
+\end{document}

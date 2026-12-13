@@ -1,0 +1,75 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+Phụ lục này tóm tắt tài liệu hướng dẫn sử dụng đầy đủ (tệp \code{docs/HUONG-DAN-SU-DUNG.md} của dự án, có bảng tra mọi lá bài, kẻ địch, Di vật, bình thuốc).
+
+\section{Chạy game}
+Yêu cầu: Windows 10 hoặc 11, 64-bit. Không cần cài đặt gì thêm.
+\begin{enumerate}
+	\item Giải nén \code{OOPCardGame-win64.zip} vào một thư mục \textbf{có quyền ghi}, ví dụ \texttt{D:\textbackslash Games}. Không nên giải nén vào \texttt{C:\textbackslash Program Files}, vì game cần ghi tệp lưu cạnh tệp chạy.
+	\item Mở thư mục vừa giải nén và chạy \code{oop_game.exe}. Thư mục \code{data} và \code{assets} phải nằm cạnh tệp chạy.
+\end{enumerate}
+Khi chơi, game tự tạo thêm \code{save.json} (tiến trình) và \code{settings.json} (cài đặt) ở cùng chỗ. Cửa sổ đổi cỡ được; nhấn F11 để bật hoặc tắt toàn màn hình, F12 để chụp màn hình. Lần đầu chạy, Windows SmartScreen có thể cảnh báo vì tệp chạy không có chữ ký số; chọn \textit{More info} rồi \textit{Run anyway}.
+
+\section{Điều khiển trong trận đấu}
+
+\begin{table}[H]
+	\centering
+	\small
+	\caption{Điều khiển trong trận đấu}
+	\label{tab:controls}
+	\begin{tabular}{|L{3.8cm}|L{4.4cm}|L{5.0cm}|}
+		\hline
+		\textbf{Việc muốn làm} & \textbf{Chuột} & \textbf{Bàn phím} \\ \hline
+		Đánh bài cần mục tiêu & Kéo lá bài, thả lên kẻ địch & Phím 1--9 chọn lá, rồi bấm chuột vào kẻ địch \\ \hline
+		Đánh bài không cần mục tiêu & Kéo lá bài, thả lên vùng phía trên tay bài & Phím 1--9 chọn lá, rồi Enter \\ \hline
+		Dùng bình thuốc & Bấm ô thuốc; bình cần mục tiêu thì bấm tiếp vào kẻ địch & \\ \hline
+		Hủy kéo / chọn / nhắm thuốc & Chuột phải & ESC \\ \hline
+		Kết thúc lượt & Nút \textit{Kết thúc lượt} & E \\ \hline
+		Xem giải thích & Rê chuột lên trạng thái, kẻ địch, ô thuốc & \\ \hline
+	\end{tabular}
+\end{table}
+
+Ở các màn khác: ESC mở \textit{Tạm dừng} hoặc đóng màn đang phủ lên; Enter thay cho nút \textit{Tiếp tục} ở màn Phần thưởng, Kết quả, Trạm nghỉ, Sự kiện.
+
+\section{Luật chơi tóm tắt}
+\textbf{Một lượt diễn ra thế nào.}
+\begin{enumerate}
+	\item \textbf{Đầu lượt của bạn:} Giáp cũ bị xóa, năng lượng hồi đầy, bạn rút bài. Kẻ địch cho thấy ý định của lượt tới.
+	\item \textbf{Trong lượt:} đánh bài và dùng bình thuốc theo thứ tự tùy ý, miễn là còn đủ năng lượng.
+	\item \textbf{Kết thúc lượt:} bài còn trên tay vào chồng bỏ; các trạng thái có thời hạn trên người bạn giảm 1.
+	\item \textbf{Lượt kẻ địch:} từng kẻ địch còn sống xóa Giáp cũ, làm đúng ý định đã báo, rồi giảm 1 các trạng thái của nó.
+	\item Quay lại bước 1. Trận kết thúc khi mọi kẻ địch hết máu (thắng) hoặc bạn hết máu (thua).
+\end{enumerate}
+
+\textbf{Năng lượng và bài.} Mỗi lá tốn số năng lượng ghi trên lá; năng lượng thừa không cộng dồn sang lượt sau. Bài đánh xong vào chồng bỏ; bài có chữ \textit{Tiêu hao} và mọi bài Năng lực vào chồng loại, không quay lại trong trận đó. Khi chồng rút hết, chồng bỏ được xáo lại thành chồng rút mới.
+
+\textbf{Giáp và trạng thái.} Giáp chặn sát thương trước, phần vượt quá mới trừ máu. Giáp tồn tại tới đầu lượt kế tiếp của chính người có Giáp. Ba trạng thái được tóm tắt ở Bảng \ref{tab:statuses}.
+
+\begin{table}[H]
+	\centering
+	\small
+	\caption{Ba trạng thái trong game}
+	\label{tab:statuses}
+	\begin{tabular}{|L{3cm}|L{5.2cm}|L{5.2cm}|}
+		\hline
+		\textbf{Trạng thái} & \textbf{Tác dụng} & \textbf{Thời hạn} \\ \hline
+		Sức mạnh & Mỗi đòn tấn công gây thêm sát thương bằng số Sức mạnh. & Hết trận; không giảm theo lượt. \\ \hline
+		Yếu & Gây ít sát thương hơn (nhân 0,75). & Giảm 1 ở cuối lượt của người mang. \\ \hline
+		Dễ tổn thương & Nhận nhiều sát thương hơn (nhân 1,5). & Giảm 1 ở cuối lượt của người mang. \\ \hline
+	\end{tabular}
+\end{table}
+
+\textbf{Bình thuốc và Di vật.} Bình thuốc dùng một lần, không tốn năng lượng, chỉ dùng trong lượt của bạn; có 3 ô thuốc. Di vật có tác dụng bị động suốt hành trình và tự kích hoạt vào thời điểm ghi trên Di vật (bắt đầu trận, đầu mỗi lượt, sau trận thắng).
+
+\textbf{Tệp lưu.} Game tự lưu mỗi khi một tầng hoàn thành. Thua hoặc thắng Trùm thì tệp lưu bị xóa. Thoát giữa một tầng thì lần sau chơi lại từ đầu tầng đó.
+
+\section{Vài gợi ý cho người mới}
+\begin{itemize}
+	\item Đọc ý định của kẻ địch trước khi đánh: nó sắp đánh mạnh thì ưu tiên Giáp; nó sắp phòng thủ hay cường hóa thì dồn sát thương.
+	\item Cultist (tầng 2) mạnh dần mỗi lượt: hạ càng nhanh càng tốt.
+	\item Đánh \textit{Bash} trước các lá tấn công khác để tận dụng Dễ tổn thương.
+	\item Không nhất thiết phải lấy thẻ thưởng: bộ bài ít lá thì rút được lá mạnh thường xuyên hơn.
+\end{itemize}
+
+\end{document}

@@ -1,0 +1,168 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+Chương này tóm tắt các yêu cầu của đặc tả~\cite{dactaMI4090} và cho biết mỗi yêu cầu được đáp ứng ở đâu trong mã nguồn.
+
+\section{Mười màn chơi}
+\label{section:stages}
+Đặc tả §4.1 chia bản đồ thành 6 loại nút: Quái thường, Sự kiện/Kho báu, Trạm nghỉ, Cửa hàng, Quái Tinh anh và Trùm cuối. Trong mã, sáu loại nút này là sáu giá trị của kiểu liệt kê \code{NodeType}. Mười tầng và nội dung từng tầng nằm trong tệp dữ liệu \code{data/stages.json}, không viết cứng trong C++ (Bảng \ref{tab:stages}).
+
+\begin{table}[H]
+	\centering
+	\small
+	\caption{Mười tầng của bản đồ và màn hình tương ứng}
+	\label{tab:stages}
+	\begin{tabular}{|c|l|l|l|}
+		\hline
+		\textbf{Tầng} & \textbf{Loại nút} & \textbf{Nội dung} & \textbf{Màn hình} \\ \hline
+		1 & Quái thường & 1 Slime Nhỏ (30 HP) & \code{BattleScene} \\ \hline
+		2 & Quái thường & 1 Cultist (40 HP) & \code{BattleScene} \\ \hline
+		3 & Sự kiện / Kho báu & Rương Kho Báu Cổ & \code{EventScene} \\ \hline
+		4 & Quái thường & 2 Goblin Trinh Sát (22 HP mỗi con) & \code{BattleScene} \\ \hline
+		5 & Trạm nghỉ & Lửa trại giữa chặng & \code{RestSiteScene} \\ \hline
+		6 & Quái Tinh anh & Hiệp Sĩ Hắc Ám (75 HP) & \code{BattleScene} \\ \hline
+		7 & Cửa hàng & Thương nhân & \code{ShopScene} \\ \hline
+		8 & Quái thường (khó) & Pháp Sư Độc Dược (65 HP) & \code{BattleScene} \\ \hline
+		9 & Trạm nghỉ & Lửa trại trước cổng Boss & \code{RestSiteScene} \\ \hline
+		10 & Trùm cuối & Chúa Tể Hắc Ám (150 HP, 2 pha) & \code{BattleScene} \\ \hline
+	\end{tabular}
+\end{table}
+
+Quy tắc qua màn (§4.3) gồm hai ý. Với màn chiến đấu, người chơi phải hạ hết kẻ địch và nhận thưởng xong mới mở tầng kế. Với màn không chiến đấu, người chơi chọn xong rồi bấm \textit{Tiếp tục}. Ngay lúc chuyển tầng, game tự lưu tiến trình xuống tệp \code{save.json}. Cả hai quy tắc được gom về một lớp duy nhất là \code{StageFlow} (mục \ref{section:save}).
+
+\section{Mười sáu thực thể}
+\label{section:entities}
+Đặc tả §5 nêu 16 thực thể: 10 thực thể cụ thể (người chơi, 6 loại quái, lá bài, Di vật, bình thuốc) và 6 thực thể trừu tượng hoặc hệ thống. Bảng \ref{tab:entities} cho biết mỗi thực thể nằm ở đâu trong mã và lấy dữ liệu từ đâu.
+
+{\small
+\begin{longtable}{|c|L{2.6cm}|L{5.6cm}|L{4cm}|}
+	\caption{Mười sáu thực thể của đặc tả và vị trí trong mã}\label{tab:entities}\\
+	\hline
+	\textbf{\#} & \textbf{Thực thể} & \textbf{Thể hiện trong mã} & \textbf{Dữ liệu} \\ \hline
+	\endfirsthead
+	\hline
+	\textbf{\#} & \textbf{Thực thể} & \textbf{Thể hiện trong mã} & \textbf{Dữ liệu} \\ \hline
+	\endhead
+	\hline
+	\endfoot
+	\hline
+	\endlastfoot
+	1 & Player & lớp \code{Player} & \code{config.json}, khóa \code{player} \\ \hline
+	2--7 & 6 loại quái & một lớp \code{Enemy} + một chiến thuật \code{IEnemyAI} & \code{enemies.json} \\ \hline
+	8 & Card & \code{Card}, \code{CardVersion} & \code{cards.json} \\ \hline
+	9 & Relic & \code{Relic} & \code{relics.json} \\ \hline
+	10 & Potion & \code{Potion} & \code{potions.json} \\ \hline
+	11 & Combatant & \code{Combatant} (lớp trừu tượng) & \\ \hline
+	12 & StatusEffect & \code{StatusEffect} + 3 lớp con & hệ số trong \code{config.json}, khóa \code{combat} \\ \hline
+	13 & CombatEngine & \code{CombatEngine} & \\ \hline
+	14 & DeckManager & \code{DeckManager} & \\ \hline
+	15 & StageNode & \code{StageNode} & \code{stages.json} \\ \hline
+	16 & RunSession & \code{RunSession} & dạng lưu \code{RunSnapshot} $\rightarrow$ \code{save.json} \\
+\end{longtable}
+}
+
+Điểm đáng chú ý: sáu loại quái \textbf{không} phải sáu lớp con. Chúng là sáu bản ghi dữ liệu, cùng dùng lớp \code{Enemy}, khác nhau ở chỉ số và chiến thuật AI gắn vào. Lý do được giải thích ở mục \ref{section:patterns} (mẫu Strategy).
+
+\section{Cây phân cấp chức năng}
+Đặc tả §6.1 phân rã game thành bốn nhánh chức năng lớn (Hình \ref{fig:functree}). Mỗi chức năng ở tầng cuối của cây được ít nhất một Use Case hoặc một nhóm ca kiểm thử bao phủ.
+
+\begin{figure}[H]
+	\centering
+	\small
+	\begin{tikzpicture}[
+		node distance=0.25cm,
+		root/.style={draw, thick, rounded corners, fill=blue!10, align=center, font=\bfseries},
+		branch/.style={draw, rounded corners, fill=gray!12, align=center, text width=3.1cm, font=\bfseries\footnotesize},
+		leaf/.style={align=left, text width=3.15cm, font=\footnotesize},
+		]
+		\node[root] (F1) at (0,0) {F1: Ứng dụng game thẻ bài vượt ải};
+		\node[branch] (F11) at (-5.4,-1.5) {F1.1 Điều hướng \& hệ thống};
+		\node[branch] (F12) at (-1.8,-1.5) {F1.2 Chơi game \& màn chơi};
+		\node[branch] (F13) at (1.8,-1.5) {F1.3 Lưu trữ \& tiến trình};
+		\node[branch] (F14) at (5.4,-1.5) {F1.4 Chế độ \& mở rộng màn chơi};
+		\foreach \b in {F11,F12,F13,F14} \draw[-{Latex}] (F1.south) -- ++(0,-0.4) -| (\b.north);
+		\node[leaf, below=of F11] {F1.1.1 Menu chính, chọn Chơi mới / Tiếp tục\\[2pt] F1.1.2 Tạm dừng, xem bộ bài\\[2pt] F1.1.3 Cài đặt âm thanh, tốc độ, thoát};
+		\node[leaf, below=of F12] {F1.2.1 Đi trên bản đồ 10 tầng\\[2pt] F1.2.2 Chiến đấu theo lượt, AI quái\\[2pt] F1.2.3 Thắng / thua, nhận thưởng};
+		\node[leaf, below=of F13] {F1.3.1 Tự lưu và nạp \code{save.json}\\[2pt] F1.3.2 Điểm số, thống kê cuối hành trình\\[2pt] F1.3.3 Nạp dữ liệu từ JSON};
+		\node[leaf, below=of F14] {F1.4.1 Quái thường, Tinh anh, Trùm 2 pha\\[2pt] F1.4.2 Cửa hàng và Trạm nghỉ\\[2pt] F1.4.3 Rương kho báu nhận Di vật};
+	\end{tikzpicture}
+	\caption{Cây phân cấp chức năng theo đặc tả §6.1}
+	\label{fig:functree}
+\end{figure}
+
+\section{Tám Use Case}
+\label{section:usecases}
+Một Use Case (ca sử dụng) mô tả một việc người chơi làm với game, gồm luồng chính và các luồng ngoại lệ. Bảng \ref{tab:usecases} cho biết lớp nào phụ trách từng Use Case ở mỗi tầng.
+
+{\small
+\begin{longtable}{|L{1.1cm}|L{2.4cm}|L{2.4cm}|L{3.0cm}|L{3.8cm}|}
+	\caption{Tám Use Case và các lớp phụ trách}\label{tab:usecases}\\
+	\hline
+	\textbf{UC} & \textbf{Nội dung} & \textbf{Màn hình (tầng raylib)} & \textbf{Lớp điều phối (tầng app)} & \textbf{Lớp luật chơi (tầng core)} \\ \hline
+	\endfirsthead
+	\hline
+	\textbf{UC} & \textbf{Nội dung} & \textbf{Màn hình} & \textbf{Lớp điều phối} & \textbf{Lớp luật chơi} \\ \hline
+	\endhead
+	\hline
+	\endfoot
+	\hline
+	\endlastfoot
+	UC01 & Chơi mới / Tiếp tục & \code{MainMenuScene} & \code{MainMenuController}, \code{StageFlow::startRun} & \code{RunSession}; \code{RunFactory}, \code{ISaveRepository} \\ \hline
+	UC02 & Bản đồ, vào màn & \code{MapScene} & \code{MapController}, \code{SceneLoader} & \code{StageNode::stateFor}, \code{RunSession::canEnter} \\ \hline
+	UC03 & Đánh bài (kéo-thả) & \code{BattleScene} & \code{BattleInputController} $\rightarrow$ \code{PlayCardCommand} & \code{CombatEngine}, \code{PlayerTurnState}, \code{DeckManager}, \code{Card}, \code{ICardEffect} \\ \hline
+	UC04 & Dùng bình thuốc & \code{BattleScene} & \code{BattleInputController} $\rightarrow$ \code{UsePotionCommand} & \code{PlayerTurnState::handleUsePotion}, \code{Potion} \\ \hline
+	UC05 & Kết thúc lượt, AI quái & \code{BattleScene} & \code{EndTurnCommand} & \code{EnemyTurnState}, \code{Enemy}, \code{IEnemyAI}, \code{PhasedAI} \\ \hline
+	UC06 & Thắng/thua, nhận thưởng & \code{ResultScene} & \code{RewardController}, \code{StageFlow} & \code{VictoryState}, \code{DefeatState}, \code{RewardService}, \code{ScoreCalculator} \\ \hline
+	UC07 & Trạm nghỉ & \code{RestSiteScene} & \code{RestSiteController} & \code{RestSiteVisit}, \code{RunSession::upgradeCard} \\ \hline
+	UC08 & Cửa hàng, kho báu & \code{ShopScene}, \code{EventScene} & \code{ShopController}, \code{EventController} & \code{Shop}, \code{ShopOffer}, \code{TreasureEvent}, \code{IEventOption} \\
+\end{longtable}
+}
+
+Mọi luồng ngoại lệ của đặc tả đều do tầng core quyết định và trả về một mã kết quả; giao diện chỉ hiển thị kết quả đó:
+\begin{itemize}
+	\item \textbf{UC01}, tệp lưu thiếu hoặc hỏng: nút \textit{Tiếp tục} bị tắt kèm thông báo gợi ý chọn \textit{Chơi mới}.
+	\item \textbf{UC02}, bấm nút bị khóa hoặc đã xong: \code{RunSession::canEnter} trả \code{Locked} hoặc \code{AlreadyCompleted}.
+	\item \textbf{UC03}, thiếu năng lượng hoặc sai lượt: lệnh trả \code{NotEnoughEnergy} hoặc \code{NotPlayerTurn}, lá bài vẫn ở trên tay.
+	\item \textbf{UC03} «extend», chồng rút cạn: \code{DeckManager::draw} tự xáo chồng bỏ thành chồng rút mới.
+	\item \textbf{UC04}, ô thuốc trống: lệnh trả \code{NoPotion}.
+	\item \textbf{UC05}, người chơi chết giữa lượt quái: vòng lặp quái dừng ngay.
+	\item \textbf{UC07}, mọi lá đã nâng cấp: \code{RestSiteVisit::canSmith()} trả \code{false}, nút \textit{Rèn bài} bị làm mờ.
+	\item \textbf{UC08}, thiếu tiền: \code{Shop::buy} trả \code{NotEnoughGold}, game hiện \textit{``Không đủ Vàng''}, Vàng và bộ bài không đổi.
+\end{itemize}
+
+Đặc tả §6.3 còn nêu hai loại quan hệ giữa các Use Case. Quan hệ «include» (bắt buộc gồm): UC03 và UC05 luôn kiểm tra điều kiện kết thúc trận để chuyển sang UC06; UC06, UC07, UC08 luôn tự lưu trước khi về bản đồ. Quan hệ «extend» (mở rộng khi có điều kiện): xáo lại chồng bỏ khi chồng rút cạn (mở rộng UC03) và Trùm chuyển pha khi máu $\le 75$ (mở rộng UC05).
+
+\section{Các chỗ đặc tả mâu thuẫn và quyết định của nhóm}
+\label{section:decisions}
+Khi phân tích, nhóm thấy 13 chỗ đặc tả tự mâu thuẫn hoặc bỏ ngỏ. Mỗi chỗ được ghi lại cùng quyết định và lý do (Bảng \ref{tab:decisions}). Các giá trị nhóm tự đề xuất đều được liệt kê trong mảng \code{_proposals} của tệp \code{config.json}.
+
+{\small
+\begin{longtable}{|L{3.1cm}|L{2.4cm}|L{3.7cm}|L{4.0cm}|}
+	\caption{Các chỗ đặc tả mâu thuẫn hoặc bỏ ngỏ và quyết định của nhóm}\label{tab:decisions}\\
+	\hline
+	\textbf{Chỗ trong đặc tả} & \textbf{Vấn đề} & \textbf{Quyết định} & \textbf{Lý do} \\ \hline
+	\endfirsthead
+	\hline
+	\textbf{Chỗ trong đặc tả} & \textbf{Vấn đề} & \textbf{Quyết định} & \textbf{Lý do} \\ \hline
+	\endhead
+	\hline
+	\endfoot
+	\hline
+	\endlastfoot
+	Trùm pha 2: ``+4 Strength và đánh 20 dmg'' (§5.1 \#7), ``BaseDamage 14 $\rightarrow$ 20'' & 20 đã gồm Sức mạnh hay chưa? & Đòn gốc 20 cộng 4 Sức mạnh thành \textbf{24 mỗi đòn}. Sang pha 2 một lần duy nhất, xét ở đầu lượt của Trùm khi máu $\le 75$. & Bảng thực thể ghi BaseDamage là 20 và \code{DamageEffect} luôn cộng Sức mạnh. Giữ cả hai câu đều đúng thì ra 24. \\ \hline
+	Cửa hàng: §4.2 ``5 thẻ, 2 Relic, xóa bài''; UC08 ``5 thẻ, 2 Potion, xóa bài'' & Bán Di vật hay bình thuốc? & Bán \textbf{5 thẻ + 2 bình thuốc + 2 Di vật + xóa bài}. & Thỏa cả hai mục. Số lượng nằm trong \code{stages.json}. \\ \hline
+	Kho báu: §4.2 ``1 Relic khởi đầu''; UC08 ``1 Relic ngẫu nhiên'' & Chọn hay nhận ngẫu nhiên? & Rương cho thấy trước \textbf{1 Di vật ngẫu nhiên trong nhóm khởi đầu}; người chơi chọn nó hoặc \textbf{50 Vàng}. & Ghép được cả ``khởi đầu'' lẫn ``ngẫu nhiên''; thấy trước tên Di vật thì lựa chọn mới có ý nghĩa. \\ \hline
+	Cultist: §4.2 ``+2 Strength mỗi lượt''; §5.1 ``lượt đầu buff, các lượt sau đánh 5 + Strength'' & Lượt sau có tăng Sức mạnh nữa không? & Lượt 1: +2. Từ lượt 2: đánh 5 + Sức mạnh rồi tự +2, nên sát thương là \textbf{7, 9, 11\ldots} & Giữ được cả hai câu và đúng mục đích của màn 2 (dạy người chơi kết thúc nhanh). \\ \hline
+	§7.1 xếp \code{IBattleState}, trạng thái lượt, \code{StageNode}, \code{RunSession} cho phân hệ TV2 & Đặt ở tầng nào? & Đặt ở \textbf{tầng core}. & Chúng là luật chơi thuần, được \code{CombatEngine} dùng trực tiếp. Phân công người viết không đổi. \\ \hline
+	§5.2 \#13 và UC06 nêu 4 trạng thái; §7.1 chỉ liệt kê 2 & Có lớp cho Victory / Defeat không? & Có \code{VictoryState}, \code{DefeatState}. & UC06 yêu cầu ``chuyển sang VictoryState''. Sau khi trận kết thúc, mọi lệnh bị từ chối. \\ \hline
+	§5.2 \#14 liệt kê 5 danh sách; §7.1 ghi ``4 chồng bài'' & 4 hay 5? & Bộ bài gốc và \textbf{4 chồng trong trận: rút, tay, bỏ, loại}. & UC03 bước 5 cần chồng loại cho bài có \textit{Tiêu hao}. \\ \hline
+	UC04 cần ít nhất 1 bình thuốc nhưng không nêu bình khởi đầu & Lấy bình ở đâu trước tầng 7? & Bắt đầu với \textbf{1 Bình Máu}, có 3 ô thuốc. & Để UC04 dùng được ngay từ tầng 1. \\ \hline
+	Không nói số phận \code{save.json} khi hết lượt chơi & Giữ hay xóa? & \textbf{Xóa} khi thua hoặc thắng Trùm. & Không còn gì để tiếp tục. \\ \hline
+	UC06: thắng thì ``về MapScene'' & Thắng Trùm thì về đâu? & Hiện bảng tổng kết rồi về menu chính. & Không có tầng 11. \\ \hline
+	§6.4 giao Kho báu cho \code{ShopController} & Một controller cho hai màn? & Thêm \code{EventController} riêng. & Nguyên lý đơn nhiệm. \\ \hline
+	``Điểm số'' (F1.3.2) không có công thức & Tính thế nào? & Theo tầng, số quái, số Tinh anh, thưởng hạ Trùm; hệ số trong \code{config.json}. & Đề xuất của nhóm. \\ \hline
+	Trạng thái giảm ``khi kết thúc lượt'' (§5.2 \#12) & Lượt của ai? & Mỗi bên giảm trạng thái của mình ở \textbf{cuối lượt của chính bên đó}. & Nếu Yếu do quái gây bị trừ ngay cuối lượt quái thì 1 tầng Yếu hết trước khi người chơi kịp đánh. \\
+\end{longtable}
+}
+
+\end{document}

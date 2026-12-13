@@ -1,0 +1,7 @@
+# Biên dịch: pdfLaTeX + Biber (giống cài đặt mặc định của Overleaf).
+# Chạy trong thư mục docs/latex:  latexmk DoAn.tex
+# Kết quả: build/DoAn.pdf
+$pdf_mode = 1;
+$out_dir = 'build';
+@default_files = ('DoAn.tex');
+$pdflatex = 'pdflatex -interaction=nonstopmode -file-line-error -synctex=1 %O %S';

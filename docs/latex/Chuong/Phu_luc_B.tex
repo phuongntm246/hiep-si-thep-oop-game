@@ -1,0 +1,68 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+Phụ lục này gom các câu hỏi hay gặp khi vấn đáp, kèm câu trả lời ngắn và nơi xem chi tiết.
+
+\newcommand{\hoi}[1]{\par\medskip\noindent\textbf{#1}\par\nopagebreak}
+
+\hoi{1. Bốn tính chất OOP nằm ở đâu trong mã?}
+Đóng gói: các trường \texttt{private} của \code{Combatant} và hàm \code{takeDamage}. Kế thừa: \code{Player} và \code{Enemy} kế thừa \code{Combatant}. Đa hình: \code{Card::play} gọi \code{effect->execute}. Trừu tượng: \code{ICardEffect}, \code{IEnemyAI}, \code{IBattleState}, và \code{Combatant} có hàm thuần ảo \code{onStartTurn}. Chi tiết ở mục \ref{section:oop}.
+
+\hoi{2. Vì sao Combatant là lớp trừu tượng mà không phải interface?}
+Vì nó có dữ liệu và hành vi chung thật sự (máu, Giáp, trạng thái, công thức nhận sát thương). Interface chỉ nêu hợp đồng, không chứa dữ liệu. \code{ICardEffect} thì ngược lại: các hiệu ứng không có gì chung ngoài chữ ký hàm \code{execute}, nên nó là interface.
+
+\hoi{3. Lớp con có đổi được luật ``Giáp trước Máu'' không?}
+Không. \code{takeDamage} không phải hàm ảo, còn \code{block_} và \code{currentHp_} là \texttt{private}. Lớp con chỉ điền được bước \code{onStartTurn()}.
+
+\hoi{4. Thêm một hiệu ứng mới, ví dụ ``Độc'', phải sửa những gì?}
+Viết một lớp con \code{ICardEffect} (và một lớp con \code{StatusEffect} nếu là trạng thái), thêm một dòng đăng ký trong \code{EffectRegistry::withDefaults}, rồi dùng \texttt{"type": "poison"} trong JSON. Không sửa \code{Card}, \code{CombatEngine} hay \code{CardFactory}.
+
+\hoi{5. Vì sao không có lớp Slime, Cultist, Boss?}
+Vì chúng chỉ khác nhau ở số liệu và cách chọn đòn, không khác về cấu trúc. Số liệu nằm trong \code{enemies.json}; cách chọn đòn là một \code{IEnemyAI} (Strategy). Lớp con cho từng quái sẽ đưa con số vào C++, trái đặc tả §5.3.
+
+\hoi{6. Trùm chuyển pha được cài ở đâu, khi nào xảy ra?}
+Trong \code{PhasedAI::executeMove}: ở đầu lượt hành động của Trùm, nếu đang pha 1 và máu $\le$ ngưỡng thì sang pha 2, chạy hiệu ứng ``vào pha'' (+4 Sức mạnh), chọn đòn mới của pha 2 và báo cho giao diện. Ngưỡng 75 và mức +4 nằm trong \code{enemies.json}.
+
+\hoi{7. State và Strategy khác nhau thế nào trong dự án này?}
+Cấu trúc giống nhau (một interface, nhiều lớp cài đặt), khác ở mục đích. Strategy: đối tượng chủ được \textit{gắn} một cách làm từ bên ngoài và giữ nguyên (lá bài có các hiệu ứng cố định). State: đối tượng chủ \textit{tự chuyển} giữa các trạng thái theo diễn biến (trận đấu đi từ lượt người chơi sang lượt quái rồi sang thắng hoặc thua).
+
+\hoi{8. Giao diện biết máu thay đổi bằng cách nào?}
+Qua Observer. \code{CombatEngine} gọi \code{onHpChanged} trên mọi observer đã đăng ký; \code{BattleHUDView} nhận và xếp một hoạt cảnh vào \code{VisualEventQueue}. Core không include tệp nào của giao diện.
+
+\hoi{9. Điều gì ngăn giao diện tự trừ năng lượng hay tự gây sát thương?}
+Giao diện chỉ nhận tham chiếu \texttt{const} từ engine, và các thao tác thay đổi nằm trong \code{ICombatContext} mà \code{CombatEngine} kế thừa \texttt{private}. Cửa duy nhất là \code{execute(command)}.
+
+\hoi{10. save.json có bị hỏng khi mất điện không?}
+Không bị hỏng một nửa: game ghi ra tệp tạm rồi mới đổi tên. Nếu tệp vẫn hỏng vì lý do khác (người dùng sửa tay), \code{SaveManager::probe} phát hiện và nút \textit{Tiếp tục} bị tắt.
+
+\hoi{11. Hợp thành và tụ hợp khác nhau ra sao? Cho ví dụ trong mã.}
+Hợp thành: bên chứa sở hữu, hai bên bị hủy cùng nhau, ví dụ \code{CombatEngine} có thành viên \code{DeckManager deck_}; \code{Player} giữ \code{std::unique_ptr<Card>}. Tụ hợp: chỉ mượn, ví dụ \code{CombatEngine} giữ \code{Player&} và \code{std::vector<Enemy*>}; hết trận \code{Player} vẫn sống trong \code{RunSession}. Trong C++, thành viên trực tiếp hoặc \code{unique_ptr} nghĩa là sở hữu; tham chiếu hoặc con trỏ thường nghĩa là mượn.
+
+\hoi{12. Làm sao kiểm thử thứ có yếu tố ngẫu nhiên như xáo bài?}
+Mọi chỗ ngẫu nhiên nhận \code{IRandom}. Game thật truyền bộ sinh số có seed; kiểm thử truyền bản giả trả dãy số định trước, nên biết chính xác thứ tự bài sau khi xáo (thuật toán Fisher--Yates).
+
+\hoi{13. Vì sao các trạng thái lượt nằm trong core dù đặc tả xếp cho TV2?}
+Phân công người viết và vị trí tầng là hai chuyện khác nhau. Trạng thái lượt là luật chơi và được engine gọi trực tiếp; đặt ở tầng ngoài sẽ khiến core phụ thuộc ngược. Xem mục \ref{section:decisions}.
+
+\hoi{14. Sát thương có Yếu và Dễ tổn thương được tính thế nào, làm tròn ở đâu?}
+(gốc + Sức mạnh) $\times$ hệ số Yếu của bên đánh $\times$ hệ số Dễ tổn thương của bên nhận, làm tròn xuống \textbf{một lần} ở cuối, trong \code{DamageCalculator}. Làm tròn một lần để kết quả không phụ thuộc thứ tự nhân.
+
+\hoi{15. Nếu cards.json bị sửa sai thì game có sập không?}
+Không. Bộ nạp ném lỗi \code{DataLoadError} có tên tệp, vị trí và lý do; \code{GameApp::run} bắt lỗi này và mở màn hình báo lỗi.
+
+\hoi{16. Dự án có bao nhiêu ca kiểm thử, và chúng chứng minh điều gì?}
+409 ca, 192.321 phép kiểm, tất cả đạt (chương \ref{chapter:Testing}). 141 ca trong \code{tests/acceptance/} mang mã yêu cầu của đặc tả trong tên, nên đối chiếu được từng mục; phần còn lại kiểm từng lớp riêng lẻ và chạy trọn một lượt chơi 10 tầng không cần cửa sổ.
+
+\hoi{17. Kiểm thử ngẫu nhiên thì làm sao tái hiện được lỗi?}
+Mọi bài ngẫu nhiên dùng seed cố định và in seed khi thất bại. Chạy lại với đúng seed đó sẽ ra đúng chuỗi lệnh đó, vì mọi nguồn ngẫu nhiên của luật chơi đều đi qua \code{IRandom}.
+
+\hoi{18. Con số trên ý định của quái được tính ở đâu, có khớp sát thương thật không?}
+\code{CombatEngine::previewIntentDamage} dùng chung \code{DamageCalculator} với đòn đánh thật. Trong lượt người chơi nó dùng hệ số \textit{sau} khi trạng thái của người chơi giảm ở cuối lượt, vì đó mới là lúc quái ra đòn. Nhóm ca \code{LOGIC-INTENT} kiểm điều này.
+
+\hoi{19. Chế độ --script để làm gì, và nó thể hiện nguyên lý nào?}
+Để phát lại thao tác và chụp ảnh màn hình mà không đụng chuột thật. Nó là một lớp \code{ScriptedInput} cài đặt \code{IInputSource}; \code{GameApp} không sửa gì. Đó là nguyên lý mở/đóng và đảo phụ thuộc.
+
+\hoi{20. Giao diện đẹp hơn có làm luật chơi phụ thuộc vào raylib không?}
+Không. Các lớp vẽ mới chỉ đọc trạng thái rồi vẽ. Thư viện \code{game_core} và \code{game_app} không link raylib (mục \ref{section:architecture}), nên một dòng \texttt{\#include <raylib.h>} ở đó sẽ làm build lỗi.
+
+\end{document}

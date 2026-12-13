@@ -1,0 +1,126 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+Chương này giới thiệu sản phẩm qua ảnh chụp từ bản build thật ở cỡ 1280$\times$720. Các ảnh trận đấu được tạo bằng chế độ kịch bản (mục \ref{section:presentation}), nên chụp lại lúc nào cũng ra cùng hình. Tên tệp ảnh trùng với tên trong thư mục \code{docs/screenshots/} của dự án.
+
+\section{Sản phẩm đạt được}
+Sản phẩm là tệp nén \code{OOPCardGame-win64.zip}, giải nén là chơi được trên Windows 10/11 64-bit. Bảng \ref{tab:deliver} đối chiếu sản phẩm với các con số đặc tả yêu cầu.
+
+\begin{table}[H]
+	\centering
+	\small
+	\caption{Đối chiếu sản phẩm với yêu cầu của đặc tả}
+	\label{tab:deliver}
+	\begin{tabular}{|L{5.2cm}|c|c|L{4cm}|}
+		\hline
+		\textbf{Hạng mục} & \textbf{Yêu cầu} & \textbf{Đạt} & \textbf{Xem ở} \\ \hline
+		Màn chơi & 10 & 10 & Mục \ref{section:stages} \\ \hline
+		Loại nút trên bản đồ & 6 & 6 & Mục \ref{section:stages} \\ \hline
+		Thực thể & $\ge 15$ & 16 & Mục \ref{section:entities} \\ \hline
+		Lớp/interface theo §7.1 & 18 & 18 & Hình \ref{fig:uml-overview} \\ \hline
+		Use Case, kể cả luồng ngoại lệ & $\ge 8$ & 8 & Mục \ref{section:usecases} \\ \hline
+		Loại quan hệ UML & 6 & 6 & Mục \ref{section:uml-relations} \\ \hline
+		Tính chất OOP & 4 & 4 & Mục \ref{section:oop} \\ \hline
+		Lưu trữ an toàn & có & có & Mục \ref{section:save} \\ \hline
+	\end{tabular}
+\end{table}
+
+\section{Menu chính và bản đồ}
+Menu chính (Hình \ref{fig:shot-menu}) có các nút \textit{Chơi mới}, \textit{Tiếp tục hành trình}, \textit{Cài đặt} và \textit{Thoát}. Khi chưa có tệp lưu hợp lệ, nút \textit{Tiếp tục} bị tắt và game gợi ý chọn \textit{Chơi mới} (UC01).
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.82\textwidth]{screenshots/01-main-menu.png}
+	\caption{Menu chính khi chưa có tệp lưu: nút Tiếp tục bị tắt}
+	\label{fig:shot-menu}
+\end{figure}
+
+Bản đồ là một đường 10 tầng (Hình \ref{fig:shot-map} và \ref{fig:shot-map2}). Chỉ tầng hiện tại bấm vào được; tầng đã qua có dấu tích, các tầng phía sau có ổ khóa. Thanh trên cùng cho biết máu, Vàng, tầng hiện tại, các ô bình thuốc và Di vật.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.82\textwidth]{screenshots/03-map.png}
+	\caption{Bản đồ lúc bắt đầu hành trình}
+	\label{fig:shot-map}
+\end{figure}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.82\textwidth]{screenshots/04-map-progress.png}
+	\caption{Bản đồ giữa chặng: tầng đã qua có dấu tích}
+	\label{fig:shot-map2}
+\end{figure}
+
+\section{Trận đấu}
+Trong trận, người chơi kéo lá bài thả lên kẻ địch (Hình \ref{fig:intro-battle} ở chương 1). Hình \ref{fig:shot-status} cho thấy Giáp (số trong hình khiên), các trạng thái dưới thanh máu, và ý định của quái phía trên đầu. Ở tầng 10, khi máu Trùm xuống tới 75, Trùm sang pha 2: game hiện banner báo và hình Trùm đổi sang dạng bốc lửa (Hình \ref{fig:shot-boss}).
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.82\textwidth]{screenshots/07-battle-statuses-block.png}
+	\caption{Trạng thái, Giáp và ý định của quái trong trận}
+	\label{fig:shot-status}
+\end{figure}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.82\textwidth]{screenshots/21-battle-boss-phase2.png}
+	\caption{Trùm Chúa Tể Hắc Ám ở pha 2}
+	\label{fig:shot-boss}
+\end{figure}
+
+\section{Phần thưởng, kho báu, trạm nghỉ và cửa hàng}
+Thắng trận, người chơi nhận Vàng và chọn 1 trong 3 lá bài, hoặc bỏ qua (Hình \ref{fig:shot-reward}). Ở rương kho báu tầng 3, người chơi chọn một Di vật đã hiện tên hoặc nhận Vàng (Hình \ref{fig:shot-treasure}). Ở lửa trại, người chơi nghỉ để hồi máu hoặc rèn một lá bài lên bản ``+'' (Hình \ref{fig:shot-smith}). Ở cửa hàng, món chưa đủ tiền được tô đỏ; cố mua sẽ hiện ``Không đủ Vàng'' và không mất gì (Hình \ref{fig:shot-shop}).
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.82\textwidth]{screenshots/08-reward.png}
+	\caption{Phần thưởng sau trận thường: chọn 1 trong 3 lá bài}
+	\label{fig:shot-reward}
+\end{figure}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.82\textwidth]{screenshots/10-event-treasure.png}
+	\caption{Rương Kho Báu Cổ ở tầng 3}
+	\label{fig:shot-treasure}
+\end{figure}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.82\textwidth]{screenshots/12-rest-smith.png}
+	\caption{Lửa trại: chọn lá bài để rèn}
+	\label{fig:shot-smith}
+\end{figure}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.82\textwidth]{screenshots/17-shop-not-enough-gold.png}
+	\caption{Cửa hàng báo ``Không đủ Vàng'' (luồng ngoại lệ của UC08)}
+	\label{fig:shot-shop}
+\end{figure}
+
+\section{Tạm dừng, kết thúc và báo lỗi}
+Nhấn ESC để tạm dừng; game bên dưới đứng yên (Hình \ref{fig:shot-pause}). Hạ Trùm là hoàn thành hành trình; game hiện bảng tổng kết với số tầng, số quái đã hạ và điểm số (Hình \ref{fig:shot-victory}). Nếu một tệp dữ liệu bị thiếu hoặc sửa sai, game không sập mà hiện màn hình báo lỗi nêu tên tệp, vị trí và lý do (Hình \ref{fig:shot-error}).
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.82\textwidth]{screenshots/14-pause.png}
+	\caption{Màn hình Tạm dừng phủ lên trận đấu}
+	\label{fig:shot-pause}
+\end{figure}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.82\textwidth]{screenshots/19-result-victory.png}
+	\caption{Bảng tổng kết khi chiến thắng}
+	\label{fig:shot-victory}
+\end{figure}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.82\textwidth]{screenshots/20-error.png}
+	\caption{Màn hình báo lỗi dữ liệu}
+	\label{fig:shot-error}
+\end{figure}
+
+\end{document}

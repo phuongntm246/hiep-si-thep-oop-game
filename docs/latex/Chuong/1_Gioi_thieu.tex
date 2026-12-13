@@ -1,0 +1,76 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\section{Đặt vấn đề}
+\label{section:1.1}
+Học phần \TenHocPhan{} (\MaHocPhan) không chỉ hỏi ``chương trình có chạy không'' mà hỏi ``chương trình có được thiết kế đúng không''. Một phần mềm nhỏ có thể viết bằng vài hàm dài. Nhưng khi phần mềm lớn dần, cách viết đó làm mỗi lần sửa một chỗ lại hỏng một chỗ khác. Lập trình hướng đối tượng giải quyết vấn đề này bằng cách chia phần mềm thành các \textit{lớp}, mỗi lớp giữ dữ liệu của mình và chỉ cho bên ngoài dùng qua một số thao tác được kiểm soát.
+
+Để thấy rõ lợi ích đó, bài toán cần đủ nhiều loại đối tượng tương tác với nhau. Game thẻ bài theo lượt là một lựa chọn phù hợp: có người chơi, nhiều loại quái, lá bài với nhiều hiệu ứng khác nhau, vật phẩm, cửa hàng, bản đồ, lưu và nạp tiến trình. Mỗi thứ là một ứng viên tự nhiên cho một lớp hoặc một interface.
+
+\section{Giới thiệu sản phẩm}
+Người chơi điều khiển \textbf{Hiệp Sĩ Thép} leo 10 tầng. Mỗi tầng là một ``nút'' trên bản đồ: đánh quái bằng bộ bài, mở rương, nghỉ ở lửa trại, mua đồ ở cửa hàng, và cuối cùng đấu Trùm \textit{Chúa Tể Hắc Ám} có hai pha. Sau mỗi tầng game tự lưu để lần sau chơi tiếp. Lối chơi lấy cảm hứng từ \textit{Slay the Spire}~\cite{slaythespire}.
+
+Trong trận đấu, mỗi lượt người chơi có 3 năng lượng để đánh bài. Lá bài có thể gây sát thương, tạo Giáp (lượng sát thương được chặn trước khi trừ máu), rút thêm bài hoặc gây trạng thái lên đối thủ. Quái cho biết trước ý định của lượt tới, nên người chơi phải tính toán nên tấn công hay phòng thủ. Hình \ref{fig:intro-battle} cho thấy màn hình trận đấu.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.85\textwidth]{screenshots/05-battle-drag.png}
+	\caption{Màn hình trận đấu: người chơi kéo một lá bài lên kẻ địch}
+	\label{fig:intro-battle}
+\end{figure}
+
+\section{Mục tiêu và phạm vi}
+Theo đặc tả §3~\cite{dactaMI4090}, đồ án có bốn mục tiêu:
+\begin{enumerate}
+	\item Vận dụng đúng 4 tính chất OOP: đóng gói, kế thừa, đa hình, trừu tượng.
+	\item Thiết kế mô hình lớp đầy đủ cho nghiệp vụ: 16 thực thể, 18 lớp/interface, 8 Use Case.
+	\item Áp dụng SOLID và các mẫu thiết kế ở những chỗ thật sự cần.
+	\item Có giao diện người dùng và cơ chế lưu trữ an toàn.
+\end{enumerate}
+
+Nhóm đặt thêm một mục tiêu kỹ thuật: \textbf{phần luật chơi phải chạy và kiểm thử được mà không cần mở cửa sổ game}. Mục tiêu này quyết định cách chia tầng ở mục \ref{section:architecture}.
+
+Phạm vi: game chơi một người trên Windows 10/11 64-bit; bản đồ là một đường thẳng 10 tầng; game chỉ lưu ở ranh giới giữa hai tầng, đúng như đặc tả §4.3.
+
+\section{Tổ chức nhóm và phân công}
+\label{section:team}
+Theo đặc tả §5.3 và §7.1, nhóm hai thành viên chia việc theo hai phân hệ (Bảng \ref{tab:team}).
+
+{\small
+\begin{longtable}{|L{2.4cm}|L{5.5cm}|L{5.5cm}|}
+	\caption{Phân công công việc giữa hai thành viên}\label{tab:team}\\
+	\hline
+	& \textbf{TV1 --- Logic lõi \& AI} & \textbf{TV2 --- Dữ liệu, màn chơi \& giao diện} \\ \hline
+	\endfirsthead
+	\hline
+	& \textbf{TV1} & \textbf{TV2} \\ \hline
+	\endhead
+	\hline
+	\endfoot
+	\hline
+	\endlastfoot
+	Lớp theo §7.1 & \code{Combatant}, \code{Player}, \code{Enemy}, \code{Card}, \code{ICardEffect}, \code{DamageEffect}, \code{BlockEffect}, \code{IEnemyAI}, \code{CombatEngine}, \code{DeckManager} & \code{IBattleState}, \code{PlayerTurnState}, \code{EnemyTurnState}, \code{CardFactory}, \code{SaveManager}, \code{StageNode}, \code{RunSession}, \code{BattleHUDView} \\ \hline
+	Thực thể theo §5.3 & Hành vi và trạng thái của các thực thể tham chiến & Dữ liệu thực thể (các tệp JSON), tiến trình bản đồ, hiển thị giao diện \\ \hline
+	Thư mục chính & \code{core/} (trừ \code{run/} và \code{states/}), \code{tests/core/} & \code{core/**/states/}, \code{core/**/run/}, \code{infrastructure/}, \code{presentation/}, \code{data/}, \code{tests/run/}, \code{tests/infra/}, \code{tests/app/} \\ \hline
+	Use Case chính & UC03, UC04, UC05 (phần luật trong engine) & UC01, UC02, UC06, UC07, UC08 và phần giao diện của UC03--UC05 \\
+\end{longtable}
+}
+
+Hai phân hệ gặp nhau ở các interface do tầng core khai báo: \code{ICombatObserver} (TV2 nghe sự kiện từ engine của TV1), \code{IBattleStateHost} (các trạng thái lượt của TV2 dùng dịch vụ của engine), \code{ICardFactory} và \code{IContentCatalog} (TV2 nạp dữ liệu thành đối tượng của TV1). Nhờ các điểm nối này, mỗi người viết và kiểm thử được phần của mình với bản giả của phần kia.
+
+\section{Bố cục báo cáo}
+Phần còn lại của báo cáo gồm các chương sau:
+\begin{itemize}
+	\item \textbf{Chương \ref{chapter:Requirements}} phân tích yêu cầu của đặc tả: 10 màn chơi, 16 thực thể, cây chức năng, 8 Use Case và các chỗ đặc tả mâu thuẫn.
+	\item \textbf{Chương \ref{chapter:Technology}} giới thiệu ngôn ngữ, thư viện và công cụ.
+	\item \textbf{Chương \ref{chapter:Design}} trình bày thiết kế: kiến trúc ba tầng, sơ đồ lớp UML, bốn tính chất OOP kèm mã minh họa, SOLID, mẫu thiết kế và các quan hệ UML.
+	\item \textbf{Chương \ref{chapter:Implementation}} trình bày các giải pháp cài đặt chính: dữ liệu JSON, lưu và nạp an toàn, tầng trình bày.
+	\item \textbf{Chương \ref{chapter:Results}} giới thiệu sản phẩm qua ảnh chụp màn hình.
+	\item \textbf{Chương \ref{chapter:Testing}} trình bày chiến lược kiểm thử, kết quả và đợt rà soát cuối.
+	\item \textbf{Chương \ref{chapter:Conclusion}} tổng kết, nêu hạn chế và hướng phát triển.
+\end{itemize}
+Phụ lục \ref{appendix:Guide} tóm tắt hướng dẫn sử dụng; Phụ lục \ref{appendix:QA} là các câu hỏi vấn đáp thường gặp.
+
+Cách đọc mã trong báo cáo: mỗi đoạn mã có chú thích dạng \textit{tệp:dòng} là trích nguyên văn từ tệp đó trong mã nguồn. Chú thích bên trong mã viết bằng tiếng Anh và được giữ nguyên.
+
+\end{document}

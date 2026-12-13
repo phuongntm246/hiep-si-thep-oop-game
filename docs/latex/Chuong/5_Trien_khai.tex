@@ -1,0 +1,170 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\section{Thiết kế hướng dữ liệu}
+\label{section:data}
+Đặc tả §5.3 yêu cầu không có ``luật ẩn'': mọi thông số phải nằm trong tệp cấu hình. Vì vậy mọi con số của luật chơi nằm trong thư mục \code{data/}; mã C++ không chứa chỉ số của lá bài hay con quái nào (Bảng \ref{tab:datafiles}).
+
+\begin{table}[H]
+	\centering
+	\small
+	\caption{Bảy tệp dữ liệu JSON}
+	\label{tab:datafiles}
+	\begin{tabular}{|L{4cm}|L{10cm}|}
+		\hline
+		\textbf{Tệp} & \textbf{Chứa gì} \\ \hline
+		\code{config.json} & Chỉ số người chơi, bộ bài khởi đầu, số bài rút mỗi lượt, giới hạn tay bài, hệ số Yếu / Dễ tổn thương, bảng thưởng, giá cửa hàng, \% hồi máu ở trạm nghỉ, công thức điểm. \\ \hline
+		\code{cards.json} & Các lá bài: loại, độ hiếm, kiểu mục tiêu, và hai phiên bản (thường và ``+''), mỗi bản có chi phí, mô tả, danh sách hiệu ứng. \\ \hline
+		\code{enemies.json} & Các loại quái: máu, các đòn (hiệu ứng và ý định hiển thị), cấu hình AI. \\ \hline
+		\code{relics.json} & Di vật: nhóm, thời điểm kích hoạt, hiệu ứng. \\ \hline
+		\code{potions.json} & Bình thuốc: độ hiếm, kiểu mục tiêu, hiệu ứng. \\ \hline
+		\code{stages.json} & Mười tầng: loại nút, quái, lựa chọn của rương, số hàng ở cửa hàng. \\ \hline
+		\code{settings.default.json} & Âm lượng, tốc độ hoạt ảnh mặc định và các tốc độ được phép. \\ \hline
+	\end{tabular}
+\end{table}
+
+\textbf{Thêm một lá bài mà không đụng tới C++.} Chỉ cần thêm một phần tử vào mảng \code{cards} của \code{data/cards.json}. Đoạn mã \ref{lst:json-card} là ví dụ một lá tốn 1 năng lượng, gây 4 sát thương và cho 4 Giáp.
+
+\begin{lstlisting}[style=json, caption={Ví dụ thêm lá bài mới vào data/cards.json}, label={lst:json-card}]
+{
+  "id": "shield_bash", "title": "Shield Bash", "type": "Attack",
+  "rarity": "common", "targeting": "singleEnemy",
+  "base": {
+    "cost": 1, "desc": (*@\textcolor{codestring}{\fontencoding{T5}\fontfamily{pcr}\selectfont "Nhận 4 Giáp. Gây 4 sát thương."}@*),
+    "effects": [{"type": "block", "value": 4, "target": "self"},
+                {"type": "damage", "value": 4}]
+  },
+  "upgraded": {
+    "cost": 1, "desc": (*@\textcolor{codestring}{\fontencoding{T5}\fontfamily{pcr}\selectfont "Nhận 6 Giáp. Gây 6 sát thương."}@*),
+    "effects": [{"type": "block", "value": 6, "target": "self"},
+                {"type": "damage", "value": 6}]
+  }
+}
+\end{lstlisting}
+
+Chạy lại game là lá này có thể xuất hiện ở phần thưởng và cửa hàng. Thêm một con quái cũng tương tự: thêm một phần tử vào \code{enemies.json} rồi ghi id của nó vào một tầng trong \code{stages.json}. Chỉ khi cần một \textit{loại} hiệu ứng hoặc \textit{kiểu} AI chưa có mới phải viết C++: viết một lớp con và thêm một dòng đăng ký (Đoạn mã \ref{lst:registry}).
+
+\textbf{Dữ liệu sai thì sao?} Toàn bộ dữ liệu được kiểm tra lúc khởi động: thiếu trường bắt buộc, sai kiểu, id trùng, tham chiếu tới id không tồn tại, loại hiệu ứng hoặc AI không có, chi phí ngoài khoảng cho phép, số thứ tự tầng không liên tục\ldots{} Lỗi được báo bằng tiếng Việt kèm tên tệp và vị trí; game hiện màn hình báo lỗi thay vì sập (Hình \ref{fig:shot-error}).
+
+\subsection{Công thức sát thương}
+Công thức sát thương là chỗ duy nhất ghép các con số lại, và chỉ làm tròn xuống một lần ở cuối (Đoạn mã \ref{lst:damage}).
+
+\begin{lstlisting}[style=cpp, caption={Trích core/src/DamageCalculator.cpp:20-25}, label={lst:damage}]
+int DamageCalculator::compute(int base, const Combatant* attacker, double incomingMultiplier) {
+    double damage = std::max(0, base + (attacker ? attacker->flatDamageBonus() : 0));
+    if (attacker) damage *= attacker->outgoingMultiplier();
+    damage *= incomingMultiplier;
+    return static_cast<int>(std::floor(damage + kRoundingSlack));
+}
+\end{lstlisting}
+
+Viết thành công thức:
+\[
+\text{sát thương} = \left\lfloor (\text{gốc} + \text{Sức mạnh}) \times h_{\text{Yếu}} \times h_{\text{Dễ tổn thương}} \right\rfloor
+\]
+trong đó $h_{\text{Yếu}}$ là hệ số Yếu của bên đánh (0,75 khi đang Yếu, 1 nếu không) và $h_{\text{Dễ tổn thương}}$ là hệ số của bên nhận (1,5 khi đang Dễ tổn thương, 1 nếu không). Hai hệ số lấy từ \code{config.json}.
+
+Hằng số \code{kRoundingSlack} (một phần tỉ) chỉ để bù sai số của số thực nhị phân. Ví dụ, nếu ai đó chỉnh dữ liệu thành hệ số 0,7 và 1,25 thì 24 $\times$ 0,7 $\times$ 1,25 trên máy tính ra 20,999999999999996 chứ không phải 21; nếu không bù thì người chơi mất oan 1 sát thương.
+
+\section{Lưu và nạp an toàn}
+\label{section:save}
+\textbf{Lưu khi nào.} Đúng một lớp quyết định việc này: \code{StageFlow} (Đoạn mã \ref{lst:stageflow}).
+
+\begin{lstlisting}[style=cpp, caption={Trích presentation/app/src/StageFlow.cpp:35-47}, label={lst:stageflow}]
+void StageFlow::completeStage() {
+    if (stageCompleted_) return;
+    core::RunSession& session = run_.session();
+    session.completeCurrentStage();
+    stageCompleted_ = true;
+    if (session.isFinished()) {
+        persist([this] { saves_.erase(); });  // the run is won: nothing left to continue
+        nav_.replace(SceneId::Result);
+    } else {
+        persist([this, &session] { saves_.save(session); });
+        nav_.replace(SceneId::Map);
+    }
+}
+\end{lstlisting}
+
+Cờ \code{stageCompleted_} bảo đảm một tầng chỉ được hoàn thành một lần, kể cả khi người chơi bấm \textit{Tiếp tục} hai lần liên tiếp.
+\begin{itemize}
+	\item Bắt đầu lượt chơi mới: lưu ngay.
+	\item Hoàn thành một tầng: đánh dấu nút, lưu, về bản đồ. Đây là bước «include» Auto-Save của UC06, UC07, UC08.
+	\item Thua trận hoặc thắng Trùm: \textbf{xóa} \code{save.json}, vì không còn gì để tiếp tục.
+\end{itemize}
+
+\textbf{Lưu cái gì.} \code{RunSession::toSnapshot()} tạo một \code{RunSnapshot}: seed, tầng hiện tại, máu và máu tối đa, Vàng, bộ bài (id và đã nâng cấp hay chưa), Di vật, bình thuốc theo từng ô, thống kê. \code{SaveManager} đổi nó thành JSON có số phiên bản định dạng.
+
+\textbf{Ghi an toàn.} Nội dung được ghi ra tệp tạm \code{save.json.tmp}, ghi xong mới đổi tên đè lên \code{save.json}:
+
+\begin{lstlisting}[style=cpp, caption={Trích infrastructure/src/io/FileIO.cpp:34-35}, label={lst:rename}]
+std::error_code ec;
+std::filesystem::rename(temp, path, ec);
+\end{lstlisting}
+
+Nếu máy tắt giữa lúc ghi, thứ bị hỏng là tệp tạm; \code{save.json} cũ vẫn nguyên.
+
+\textbf{Đọc an toàn.} \code{SaveManager::probe()} kiểm tra toàn bộ tệp trước khi menu chính quyết định bật nút \textit{Tiếp tục} (UC01 bước 1): đúng cú pháp JSON, đúng phiên bản, tầng trong khoảng hợp lệ, mọi id bài, Di vật, bình thuốc đều có trong dữ liệu, số bình không vượt số ô, máu và Vàng hợp lệ. Tệp thiếu hoặc hỏng thì nút \textit{Tiếp tục} bị tắt kèm thông báo; tệp hỏng không bị ghi đè hay xóa trong bước kiểm tra này.
+
+\textbf{Ghi thất bại thì sao.} \code{StageFlow::persist} bắt lỗi \code{SaveError}: lượt chơi vẫn tiếp tục trong bộ nhớ, màn hình kế tiếp hiện \textit{``Không lưu được tiến trình --- trò chơi vẫn tiếp tục''}.
+
+\textbf{Tính lặp lại.} Mỗi lượt chơi có một seed; mỗi tầng lấy một dòng số ngẫu nhiên riêng từ \code{RunSession::stageSeed(tầng)}. Nhờ vậy \textit{Tiếp tục} từ tệp lưu cho ra đúng tầng đó với cùng dãy ngẫu nhiên, và kiểm thử có thể chạy lại một lượt chơi y hệt. Việc xáo bài dùng thuật toán Fisher--Yates~\cite{knuth1997taocp2}.
+
+\section{Thiết kế tầng trình bày}
+\label{section:presentation}
+\textbf{Ngăn xếp màn hình.} \code{SceneManager} giữ một ngăn xếp các \code{Scene} với bốn thao tác: \code{push} (mở chồng lên trên), \code{pop} (đóng màn trên cùng), \code{replace} (thay màn trên cùng), \code{resetTo} (xóa hết rồi mở một màn). Chỉ màn trên cùng nhận nhập liệu và được cập nhật (Đoạn mã \ref{lst:scenemanager}).
+
+\begin{lstlisting}[style=cpp, caption={Trích presentation/app/src/SceneManager.cpp:19-21}, label={lst:scenemanager}]
+void SceneManager::update(float dtSeconds) {
+    if (!stack_.empty()) stack_.back()->update(dtSeconds);
+}
+\end{lstlisting}
+
+Nhờ vậy \textit{Tạm dừng} chỉ là một màn ``phủ'' đặt lên trên: trận đấu bên dưới vẫn được vẽ nhưng đứng yên, đúng yêu cầu F1.1.2. Yêu cầu chuyển màn được xếp hàng và thực hiện ở cuối khung hình, nên một màn hình không bị hủy khi hàm của chính nó đang chạy.
+
+\textbf{Controller tách khỏi View.}
+\begin{itemize}
+	\item \textit{Controller} (tầng app, không raylib) quyết định điều gì xảy ra. Ví dụ \code{ShopController} gọi \code{Shop::buy} và đổi mã kết quả thành câu thông báo; \code{MapController} hỏi \code{RunSession::canEnter} rồi mới chuyển màn.
+	\item \textit{Scene và Renderer} (tầng raylib) vẽ trạng thái hiện có và chuyển cú bấm chuột thành lời gọi controller. Không có luật chơi nào ở đây.
+\end{itemize}
+Vì controller không dùng raylib, bộ kiểm thử có thể ``bấm nút'' bằng cách gọi thẳng controller, kể cả chạy trọn một lượt chơi 10 tầng không cần cửa sổ.
+
+\textbf{Kéo-thả là một máy trạng thái nhỏ.} \code{BattleInputController} có bốn chế độ: \code{Idle}, \code{DraggingCard}, \code{CardSelected} (chọn bằng phím số), \code{TargetingPotion}. Nó chỉ biến thao tác thành lệnh \code{PlayCardCommand}, \code{UsePotionCommand} hoặc \code{EndTurnCommand}; đủ năng lượng hay không, mục tiêu hợp lệ hay không là do engine trả lời.
+
+\textbf{Hàng đợi hoạt cảnh.} Engine xử lý xong một lá bài ngay lập tức, nhưng người chơi cần \textit{thấy} từng bước. \code{BattleHUDView} nhận sự kiện từ engine và xếp chúng vào \code{VisualEventQueue}; hàng đợi phát lần lượt theo thời gian, nhân với tốc độ trong \textit{Cài đặt}. Trong lúc còn hoạt cảnh, thao tác bị khóa. Hai cách lấy dữ liệu được dùng song song:
+\begin{itemize}
+	\item \textit{Đẩy (push):} sự kiện cần phản hồi trực quan (sát thương, hồi máu, Giáp, trạng thái, banner lượt, Trùm đổi pha, quái chết, xáo lại bài, kết thúc trận) đi qua Observer vào hàng đợi.
+	\item \textit{Kéo (pull):} giá trị không cần hoạt cảnh (năng lượng, bài trên tay, ý định quái) được phần vẽ đọc thẳng từ engine mỗi khung hình.
+\end{itemize}
+
+Trong đặc tả, \code{BattleHUDView} là một \code{MonoBehaviour} của Unity. Dự án dùng C++ nên tách làm hai: \code{app::BattleHUDView} (Observer, không raylib, có kiểm thử) và \code{ui::BattleHUDRenderer} (chỉ vẽ).
+
+\subsection{Giao diện hoàn thiện}
+Giao diện được làm theo phong cách game thẻ bài thương mại, nhưng vẫn giữ nguyên tắc ``tầng raylib chỉ vẽ'':
+\begin{itemize}
+	\item \textbf{Tay bài xòe hình quạt} (\code{BattleHandView}). Lá bài bay từ chồng rút vào tay, bay ra chồng bỏ khi đánh, tan dần khi bị Tiêu hao. Lớp này chỉ quyết định \textit{vẽ lá bài ở đâu}; lá nào đánh được vẫn do engine trả lời.
+	\item \textbf{Mũi tên nhắm mục tiêu} khi kéo lá bài hoặc chọn bình thuốc cần mục tiêu.
+	\item \textbf{Hình nhân vật} (\code{CombatantView} và hai lớp con \code{HeroView}, \code{EnemyView}). Lớp cha lo phần chung: thanh máu, rung và lóe trắng khi trúng đòn, lao tới khi đánh. Lớp con chỉ khai báo tranh, màu, hướng nhìn. Đây lại là kế thừa và Template Method, lần này ở tầng vẽ.
+	\item \textbf{Hiệu ứng}: chuyển động kiểu lò xo, bộ đếm hoạt ảnh, hạt bụi và tia lửa, số sát thương bay lên, mờ dần khi chuyển màn. Hệ hạt có nguồn ngẫu nhiên riêng, nên hiệu ứng không thể làm lệch kết quả trận đấu.
+	\item \textbf{Tranh vẽ} cho nhân vật, sáu loại quái (Trùm có hai tranh theo pha), menu chính và rương kho báu; \textbf{biểu tượng} cho lá bài, quái, Di vật, bình thuốc. Thiếu tranh thì game dùng biểu tượng; thiếu cả biểu tượng thì vẽ hình thay thế, không sập.
+	\item \textbf{Cửa sổ đổi cỡ được và toàn màn hình (F11).} Mọi màn hình vẽ trên một ``màn hình ảo'' 1280$\times$720; lớp \code{Viewport} phóng to, thu nhỏ và canh giữa vào cửa sổ thật.
+\end{itemize}
+
+\textbf{Nguồn nhập liệu là một interface.} Vòng lặp chính không đọc chuột, phím trực tiếp mà hỏi một \code{IInputSource} (Đoạn mã \ref{lst:input}).
+
+\begin{lstlisting}[style=cpp, caption={Trích presentation/raylib/IInputSource.h:13-20}, label={lst:input}]
+class IInputSource {
+public:
+    virtual ~IInputSource() = default;
+
+    virtual app::InputSnapshot poll() = 0;      // once per frame, in virtual 1280x720 coordinates
+    virtual float frameSeconds() const = 0;     // time step of this frame
+    virtual bool quitRequested() const = 0;     // the source wants the game to close
+    virtual bool takeFullscreenToggle() = 0;    // F11, true once
+\end{lstlisting}
+
+Có hai lớp cài đặt. \code{RaylibInput} đọc chuột và phím thật. \code{ScriptedInput} đọc một tệp kịch bản gồm các lệnh như \texttt{click 640 351}, \texttt{drag \ldots}, \texttt{key E}, \texttt{shot ảnh.png}. Chạy \code{oop_game.exe --script <tệp> [--seed N]} thì game tự ``chơi'' theo kịch bản, mỗi khung hình dài đúng 1/60 giây, nên cùng kịch bản và cùng seed luôn cho cùng hình ảnh. Toàn bộ ảnh chụp trận đấu trong báo cáo được tạo bằng cách này.
+
+\textit{Bài học thiết kế:} thêm chế độ kịch bản chỉ cần thêm một lớp mới; \code{GameApp} và 11 màn hình không sửa dòng nào. Đây là nguyên lý mở/đóng và đảo phụ thuộc áp dụng cho chính tầng giao diện.
+
+\end{document}

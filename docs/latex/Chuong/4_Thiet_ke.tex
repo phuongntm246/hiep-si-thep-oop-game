@@ -1,0 +1,450 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\section{Kiến trúc ba tầng}
+\label{section:architecture}
+Đặc tả yêu cầu ba tầng Core, Infrastructure và Presentation. Nhóm chia tầng Presentation làm hai nửa: nửa \texttt{app} chứa logic giao diện (đang ở màn nào, kéo-thả đang ở bước nào, hoạt cảnh nào đang chạy) và \textbf{không} gọi raylib; nửa \texttt{raylib} chỉ vẽ và đọc phím, chuột. Hình \ref{fig:layers} cho thấy các tầng và chiều phụ thuộc.
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}[
+		layer/.style={draw, thick, rounded corners, minimum width=13cm, minimum height=1.05cm, align=left, text width=12.5cm, font=\small},
+		arr/.style={-{Latex[length=2.5mm]}, thick},
+		node distance=0.55cm]
+		\node[layer, fill=orange!12] (ui) {\textbf{presentation/raylib} (\texttt{game::ui}) --- cửa sổ, vẽ, đọc chuột/phím; tạo ra \texttt{oop\_game.exe}};
+		\node[layer, fill=yellow!15, below=of ui] (app) {\textbf{presentation/app} (\texttt{game::app}) --- ngăn xếp màn hình, controller, hàng đợi hoạt cảnh; không dùng raylib};
+		\node[layer, fill=green!10, below=of app] (infra) {\textbf{infrastructure} (\texttt{game::infra}) --- đọc JSON, Factory, lưu/đọc \texttt{save.json} và \texttt{settings.json}};
+		\node[layer, fill=blue!10, below=of infra] (core) {\textbf{core} (\texttt{game::core}) --- luật chơi thuần C++: không JSON, không raylib, không đọc tệp};
+		\draw[arr] (ui) -- node[right, font=\footnotesize] {phụ thuộc vào} (app);
+		\draw[arr] (app) -- (infra);
+		\draw[arr] (infra) -- (core);
+	\end{tikzpicture}
+	\caption{Kiến trúc ba tầng: mũi tên chỉ đi từ ngoài vào core}
+	\label{fig:layers}
+\end{figure}
+
+\textbf{Vì sao mũi tên chỉ đi một chiều?}
+\begin{itemize}
+	\item \textit{Kiểm thử được.} Core không cần cửa sổ, không cần tệp, nên bộ kiểm thử dựng một trận đấu trong bộ nhớ và kiểm tra từng con số. Nếu core gọi ngược ra hàm vẽ, mỗi ca kiểm thử sẽ phải mở cửa sổ.
+	\item \textit{Thay giao diện mà không đụng luật.} Muốn đổi raylib sang thư viện khác chỉ phải viết lại \code{presentation/raylib}.
+	\item \textit{Lỗi không lan.} Sửa cách vẽ thanh máu không thể làm sai công thức sát thương, vì core không biết gì về tầng vẽ.
+\end{itemize}
+
+\textbf{Chiều phụ thuộc được ép bằng công cụ build}, không chỉ bằng lời hứa:
+\begin{itemize}
+	\item Thư viện \code{game_core} không link JSON hay raylib. Một dòng \texttt{\#include <raylib.h>} trong core sẽ làm build lỗi.
+	\item \code{nlohmann_json} được link \texttt{PRIVATE} vào \code{game_infra}, nên chỉ mã trong tầng này dùng được thư viện JSON.
+	\item Chỉ tệp chạy \code{oop_game} link raylib. Bộ kiểm thử \code{game_tests} link \code{game_app} nhưng không link raylib, nên mọi thứ từ tầng app trở xuống đều có kiểm thử.
+\end{itemize}
+
+\textbf{Core cần dữ liệu từ JSON, vậy làm sao không phụ thuộc tầng đọc JSON?} Core tự khai báo các interface nó cần (\code{IContentCatalog}, \code{ICardFactory}, \code{IRelicFactory}, \code{IPotionFactory}, \code{ICombatObserver}, \code{IRandom}); tầng ngoài cài đặt chúng. Đây là nguyên lý đảo phụ thuộc (mục \ref{section:SOLID}).
+
+\section{Sơ đồ lớp UML}
+\label{section:uml}
+Các sơ đồ dưới đây được sinh tự động từ các tệp header thật bằng lệnh \code{python tools/gen_uml.py --render}, nên không lệch so với mã. Hình \ref{fig:uml-overview} là sơ đồ tổng quan 18 lớp/interface của đặc tả §7.1.
+
+Cách đọc nhanh sơ đồ tổng quan:
+\begin{itemize}
+	\item \code{Combatant} là lớp cha trừu tượng; \code{Player} và \code{Enemy} kế thừa nó.
+	\item \code{Card} chứa các \code{ICardEffect}; \code{Enemy} chứa một \code{IEnemyAI}.
+	\item \code{CombatEngine} giữ một \code{DeckManager} và bốn trạng thái \code{IBattleState}, mượn \code{Player} và các \code{Enemy}.
+	\item \code{BattleHUDView} (giao diện) đăng ký lắng nghe \code{CombatEngine} qua \code{ICombatObserver}.
+	\item \code{CardFactory} và \code{SaveManager} ở tầng infrastructure, mũi tên của chúng chỉ hướng vào core.
+\end{itemize}
+
+\begin{landscape}
+\begin{figure}[p]
+	\centering
+	\includegraphics[width=\linewidth]{uml/class-diagram.png}
+	\caption{Sơ đồ lớp tổng quan: 18 lớp/interface của đặc tả §7.1 và 6 loại quan hệ}
+	\label{fig:uml-overview}
+\end{figure}
+\end{landscape}
+
+Bốn sơ đồ chi tiết chia hệ thống theo nhóm chức năng: chiến đấu (Hình \ref{fig:uml-combat}), bộ máy trận đấu (Hình \ref{fig:uml-engine}), lượt chơi và hạ tầng (Hình \ref{fig:uml-run}), tầng trình bày (Hình \ref{fig:uml-presentation}).
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=\textwidth]{uml/core-combat.png}
+	\caption{Sơ đồ chiến đấu: Combatant, Card, hiệu ứng, trạng thái, AI}
+	\label{fig:uml-combat}
+\end{figure}
+
+\begin{landscape}
+\begin{figure}[p]
+	\centering
+	\includegraphics[width=\linewidth]{uml/core-engine.png}
+	\caption{Sơ đồ bộ máy trận đấu: CombatEngine, 4 trạng thái, lệnh, observer}
+	\label{fig:uml-engine}
+\end{figure}
+\end{landscape}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=\textwidth]{uml/run-infra.png}
+	\caption{Sơ đồ lượt chơi và hạ tầng: RunSession, StageNode, Shop, Factory, SaveManager}
+	\label{fig:uml-run}
+\end{figure}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[height=0.86\textheight]{uml/presentation.png}
+	\caption{Sơ đồ tầng trình bày: Scene, SceneManager, controller, BattleHUDView}
+	\label{fig:uml-presentation}
+\end{figure}
+
+\section{Bốn tính chất hướng đối tượng}
+\label{section:oop}
+
+\subsection{Đóng gói (Encapsulation)}
+\textit{Nghĩa đơn giản:} dữ liệu của một đối tượng được giấu đi (\texttt{private}); bên ngoài chỉ đổi được nó qua các phương thức, và chính các phương thức đó giữ cho dữ liệu luôn hợp lệ.
+
+\textbf{Ví dụ 1 --- máu và Giáp của \code{Combatant}.} Các trường đều là \texttt{private} (Đoạn mã \ref{lst:combatant-fields}).
+
+\begin{lstlisting}[style=cpp, caption={Trích core/include/game/core/Combatant.h:52-57}, label={lst:combatant-fields}]
+private:
+    std::string name_;
+    int maxHp_;
+    int currentHp_;
+    int block_ = 0;
+    std::vector<std::unique_ptr<StatusEffect>> statuses_;  // composition
+\end{lstlisting}
+
+Cách duy nhất để gây sát thương là gọi \code{takeDamage}, nơi luật ``trừ Giáp trước, rồi mới trừ Máu'' được viết đúng một lần (Đoạn mã \ref{lst:takedamage}).
+
+\begin{lstlisting}[style=cpp, caption={Trích core/src/Combatant.cpp:22-30}, label={lst:takedamage}]
+DamageResult Combatant::takeDamage(int amount) {
+    if (!isAlive()) return {0, 0, false};
+    const int damage = std::max(0, amount);
+    const int blocked = std::min(block_, damage);
+    block_ -= blocked;
+    const int hpLost = std::min(currentHp_, damage - blocked);
+    currentHp_ -= hpLost;
+    return {blocked, hpLost, currentHp_ == 0};
+}
+\end{lstlisting}
+
+\textit{Nếu không đóng gói:} để \code{currentHp_} là \texttt{public} thì bất kỳ hiệu ứng bài nào cũng viết được \texttt{target.currentHp\_ -= 6}, bỏ qua Giáp, hoặc làm máu thành số âm. Lỗi sẽ nằm rải rác ở hàng chục chỗ thay vì một chỗ.
+
+\textbf{Ví dụ 2 --- tiêu Vàng trong \code{Player}.}
+
+\begin{lstlisting}[style=cpp, caption={Trích core/include/game/core/Player.h:26-28}, label={lst:gold}]
+int gold() const noexcept { return gold_; }
+void addGold(int n);
+bool trySpendGold(int n);  // false (and no change) if not enough
+\end{lstlisting}
+
+Không có hàm \code{setGold}. Muốn trừ tiền phải qua \code{trySpendGold}; thiếu tiền thì hàm trả \code{false} và không đổi gì. Nhờ vậy Vàng không bao giờ âm, và luồng ``Không đủ Vàng'' của UC08 không thể bị bỏ sót.
+
+\textbf{Ví dụ 3 --- chỉ \code{RunSession} được đánh dấu một nút là đã xong.}
+
+\begin{lstlisting}[style=cpp, caption={Trích core/include/game/core/run/StageNode.h:23-27}, label={lst:stagenode}]
+private:
+    // Only RunSession may complete a node, so "every node before the current one is completed, none after" holds
+    // even though the nodes are held non-const elsewhere.
+    friend class RunSession;
+    void markCompleted() noexcept { completed_ = true; }  // idempotent
+\end{lstlisting}
+
+\textit{Nếu không đóng gói:} màn hình bản đồ có thể gọi \code{markCompleted()} cho tầng 10 và người chơi nhảy thẳng tới Trùm. Vì hàm này là \texttt{private} và chỉ \code{RunSession} là \texttt{friend}, quy tắc ``đi tuần tự từng tầng'' của UC02 luôn đúng.
+
+Các chỗ đóng gói khác: \code{CombatEngine} kế thừa \texttt{private} hai interface nội bộ nên giao diện không gọi được thao tác bên trong trận; \code{DeckManager} chỉ giữ con trỏ \texttt{const Card*} nên một trận đấu không thể sửa bộ bài gốc của người chơi.
+
+\subsection{Kế thừa (Inheritance)}
+\textit{Nghĩa đơn giản:} lớp con dùng lại dữ liệu và hành vi của lớp cha, chỉ viết thêm phần khác biệt.
+
+\textbf{Ví dụ 1 --- \code{Player} và \code{Enemy} kế thừa \code{Combatant}.}
+
+\begin{lstlisting}[style=cpp, caption={Trích core/include/game/core/Player.h:16-18}, label={lst:player}]
+class Player final : public Combatant {
+public:
+    Player(std::string name, int maxHp, int currentHp, int maxEnergy, int gold, int potionSlots);
+\end{lstlisting}
+
+Cả hai dùng chung máu, Giáp, danh sách trạng thái và công thức nhận sát thương của \code{Combatant}. \code{Player} thêm năng lượng, Vàng, bộ bài, Di vật, bình thuốc; \code{Enemy} thêm chiến thuật AI. Phần khác nhau khi bắt đầu lượt chỉ là một dòng (Đoạn mã \ref{lst:onstartturn}).
+
+\begin{lstlisting}[style=cpp, caption={Trích core/include/game/core/Player.h:50-51 và Enemy.h:25-26}, label={lst:onstartturn}]
+// Player.h
+protected:
+    void onStartTurn() override { refillEnergy(); }
+
+// Enemy.h
+protected:
+    void onStartTurn() override {}  // enemies only clear Block (done by the template method)
+\end{lstlisting}
+
+\textit{Nếu không kế thừa:} công thức ``Giáp trước Máu'' phải chép hai lần cho người chơi và quái. Sửa một bên mà quên bên kia thì hai phe chịu sát thương theo hai luật khác nhau.
+
+\textbf{Ví dụ 2 --- ba trạng thái kế thừa \code{StatusEffect}.}
+
+\begin{lstlisting}[style=cpp, caption={Trích core/include/game/core/statuses/WeakStatus.h:8-13}, label={lst:weak}]
+class WeakStatus final : public StatusEffect {
+public:
+    WeakStatus(int stacks, double multiplier);
+    StatusType type() const override { return StatusType::Weak; }
+    bool decaysAtEndOfTurn() const override { return true; }
+    double outgoingMultiplier() const override { return multiplier_; }
+\end{lstlisting}
+
+Lớp cha lo việc đếm số tầng (stack) và giảm dần cuối lượt; mỗi lớp con chỉ ghi đè đúng hệ số của mình: \textit{Yếu} đổi hệ số sát thương gây ra, \textit{Dễ tổn thương} đổi hệ số sát thương nhận vào, \textit{Sức mạnh} cộng thẳng vào sát thương.
+
+Các cây kế thừa khác: \code{CardOffer}, \code{PotionOffer}, \code{RelicOffer} kế thừa \code{ShopOffer}; \code{GoldOption} và \code{RelicOption} cài đặt \code{IEventOption}; mọi màn hình kế thừa \code{UiScene}, lớp này kế thừa \code{app::Scene}; các nút, thanh trượt, ô lựa chọn kế thừa \code{Widget}; \code{HeroView} và \code{EnemyView} kế thừa \code{CombatantView}.
+
+\subsection{Đa hình (Polymorphism)}
+\textit{Nghĩa đơn giản:} cùng một lời gọi hàm, nhưng đối tượng thuộc lớp nào thì chạy phần cài đặt của lớp đó. Nhờ vậy mã gọi không cần \texttt{if}/\texttt{switch} theo kiểu.
+
+\textbf{Ví dụ 1 --- một lá bài chạy các hiệu ứng của nó.}
+
+\begin{lstlisting}[style=cpp, caption={Trích core/src/Card.cpp:42-44}, label={lst:cardplay}]
+void Card::play(Combatant& source, Combatant* target, ICombatContext& ctx) const {
+    for (const auto& effect : current_.effects()) effect->execute(source, target, ctx);
+}
+\end{lstlisting}
+
+\code{Card} không biết hiệu ứng là gây sát thương, cộng Giáp hay rút bài. Nó chỉ gọi \code{execute}. Lá Bash gồm sát thương và Dễ tổn thương; lá Iron Wave gồm Giáp và sát thương; cả hai đi qua đúng ba dòng trên.
+
+\textit{Nếu không đa hình:} \code{Card::play} sẽ là một \texttt{switch} dài theo loại hiệu ứng. Mỗi hiệu ứng mới phải sửa \texttt{switch} đó, và cả các \texttt{switch} tương tự trong Di vật, bình thuốc, đòn của quái.
+
+\textbf{Ví dụ 2 --- cửa hàng bán ba loại hàng mà không hỏi ``đây là loại gì''.}
+
+\begin{lstlisting}[style=cpp, caption={Trích core/src/run/Shop.cpp:53-58}, label={lst:shopbuy}]
+if (const ShopResult check = offer.precheck(player); check != ShopResult::Ok) return check;
+if (player.gold() < offer.price()) return ShopResult::NotEnoughGold;
+
+offer.grantTo(player);  // may throw before anything changed; paying afterwards cannot fail
+player.trySpendGold(offer.price());
+offer.sold_ = true;
+\end{lstlisting}
+
+\code{precheck} và \code{grantTo} là hàm ảo. Với thẻ bài, \code{grantTo} thêm bài vào bộ; với bình thuốc, \code{precheck} kiểm tra còn ô trống không; với Di vật, \code{grantTo} thêm Di vật. \code{Shop::buy} giữ nguyên dù có thêm loại hàng mới.
+
+\textbf{Ví dụ 3 --- bộ máy trận đấu chuyển lệnh cho trạng thái hiện tại.}
+
+\begin{lstlisting}[style=cpp, caption={Trích core/src/CombatEngine.cpp:102-104}, label={lst:engineexec}]
+CommandResult CombatEngine::execute(const IBattleCommand& command) {
+    return finishCommand(current_ ? command.execute(*current_) : CommandResult::NotPlayerTurn);
+}
+\end{lstlisting}
+
+Ở đây có hai lần đa hình: \code{command} có thể là đánh bài, dùng thuốc hay kết thúc lượt; \code{current_} có thể là lượt người chơi, lượt quái, thắng hay thua. Cùng một lệnh ``đánh bài'', gửi tới \code{PlayerTurnState} thì được thực hiện, gửi tới \code{EnemyTurnState} thì bị từ chối với \code{NotPlayerTurn}.
+
+\subsection{Trừu tượng (Abstraction)}
+\textit{Nghĩa đơn giản:} chỉ nêu ``làm được gì'' (interface, lớp trừu tượng), giấu ``làm thế nào''. Bên dùng chỉ phụ thuộc vào bản mô tả đó.
+
+\textbf{Ví dụ 1 --- hợp đồng của mọi hiệu ứng.}
+
+\begin{lstlisting}[style=cpp, caption={Trích core/include/game/core/ICardEffect.h:10-15}, label={lst:icardeffect}]
+class ICardEffect {
+public:
+    virtual ~ICardEffect() = default;
+    virtual void execute(Combatant& source, Combatant* target, ICombatContext& ctx) const = 0;
+    virtual void contributeToIntent(Intent& /*intent*/) const {}  // default: nothing to show
+};
+\end{lstlisting}
+
+Chín lớp hiệu ứng cài đặt interface này. Hiệu ứng lại chỉ thấy trận đấu qua một interface hẹp khác là \code{ICombatContext} (gây sát thương, cộng Giáp, rút bài\ldots), không thấy toàn bộ \code{CombatEngine}.
+
+\textbf{Ví dụ 2 --- \code{Combatant} là lớp trừu tượng.}
+
+\begin{lstlisting}[style=cpp, caption={Trích core/include/game/core/Combatant.h:48-50}, label={lst:combatant-abstract}]
+protected:
+    Combatant(std::string name, int maxHp, int currentHp);  // 0 < currentHp <= maxHp
+    virtual void onStartTurn() = 0;                          // hook that makes the class abstract
+\end{lstlisting}
+
+Constructor là \texttt{protected} và có một hàm thuần ảo, nên không thể tạo một ``Combatant chung chung''; chỉ tạo được \code{Player} hoặc \code{Enemy}.
+
+\textbf{Ví dụ 3 --- cổng lưu trữ.}
+
+\begin{lstlisting}[style=cpp, caption={Trích infrastructure/include/game/infra/save/ISaveRepository.h:28-36}, label={lst:isaverepo}]
+class ISaveRepository {
+public:
+    virtual ~ISaveRepository() = default;
+
+    virtual SaveProbe probe() const = 0;                          // full validation; never throws for bad content
+    virtual void save(const core::RunSession& session) const = 0;  // throws SaveError
+    virtual std::optional<RunBundle> load(const RunFactory& runs) const = 0;  // nullopt unless probe() is Valid
+    virtual void erase() const = 0;                               // throws SaveError; no-op if nothing is saved
+};
+\end{lstlisting}
+
+Phần điều phối chuyển màn (\code{StageFlow}) chỉ biết bốn thao tác này. Khi chạy thật, phía sau là \code{SaveManager} ghi \code{save.json}. Khi kiểm thử, phía sau là một bản giả lưu trong bộ nhớ, kể cả bản giả cố tình báo lỗi ghi. \textit{Nếu không trừu tượng:} ca kiểm thử ``ổ đĩa đầy thì game vẫn chạy tiếp'' sẽ cần một ổ đĩa đầy thật.
+
+\section{Năm nguyên lý SOLID}
+\label{section:SOLID}
+SOLID là năm nguyên lý thiết kế lớp do Robert C. Martin tổng kết~\cite{martin2003agile}. Bảng \ref{tab:solid} giải thích ngắn gọn từng nguyên lý và nơi nó thể hiện trong dự án.
+
+{\small
+\begin{longtable}{|L{2.4cm}|L{3.3cm}|L{7.9cm}|}
+	\caption{Năm nguyên lý SOLID trong dự án}\label{tab:solid}\\
+	\hline
+	\textbf{Nguyên lý} & \textbf{Nghĩa ngắn gọn} & \textbf{Thể hiện trong dự án} \\ \hline
+	\endfirsthead
+	\hline
+	\textbf{Nguyên lý} & \textbf{Nghĩa ngắn gọn} & \textbf{Thể hiện trong dự án} \\ \hline
+	\endhead
+	\hline
+	\endfoot
+	\hline
+	\endlastfoot
+	\textbf{S} --- Đơn nhiệm & Mỗi lớp chỉ có một lý do để phải sửa. & \code{DeckManager} chỉ di chuyển bài giữa các chồng và xáo bài. \code{DamageCalculator} chỉ chứa công thức sát thương. \code{StageFlow} là nơi duy nhất chuyển màn và tự lưu. Màn chiến đấu tách ba việc cho ba lớp: \code{BattleInputController} (nhập liệu), \code{BattleHUDView} (nghe sự kiện), \code{BattleHUDRenderer} (vẽ). \\ \hline
+	\textbf{O} --- Mở/đóng & Thêm tính năng bằng cách thêm mã mới, không sửa mã cũ. & Hiệu ứng mới = một lớp con \code{ICardEffect} + một dòng đăng ký trong \code{EffectRegistry}. Kiểu AI mới tương tự với \code{AiRegistry}. Loại hàng mới = một lớp con \code{ShopOffer}; \code{Shop::buy} không đổi. Quái, bài, Di vật, bình thuốc mới chỉ cần sửa JSON. \\ \hline
+	\textbf{L} --- Thay thế Liskov & Chỗ nào dùng lớp cha thì đặt lớp con vào vẫn đúng. & Mọi hiệu ứng nhận \code{Combatant&} và chạy đúng dù đó là \code{Player} hay \code{Enemy}: cùng lớp \code{DamageEffect} phục vụ cả bài của người chơi lẫn đòn của quái. \code{PhasedAI} nhận hai \code{IEnemyAI} bất kỳ. \code{SceneManager} chỉ làm việc với \code{Scene}. \\ \hline
+	\textbf{I} --- Tách interface & Không ép bên dùng phụ thuộc vào hàm nó không cần. & \code{CombatEngine} có ba ``mặt'': \code{ICombatContext} cho hiệu ứng và AI, \code{IBattleStateHost} cho các trạng thái, và API công khai cho giao diện. \code{ICombatObserver} có sẵn thân hàm rỗng nên observer chỉ ghi đè sự kiện nó cần. \code{SceneNavigator} chỉ cho màn hình bốn thao tác điều hướng. \\ \hline
+	\textbf{D} --- Đảo phụ thuộc & Phần cấp cao (luật chơi) không phụ thuộc chi tiết (tệp, JSON, màn hình); cả hai phụ thuộc interface. & Core khai báo \code{IContentCatalog}, \code{ICardFactory}, \code{ICombatObserver}, \code{IRandom}; infrastructure và presentation cài đặt. \code{StageFlow} nhận \code{ISaveRepository}, không nhận \code{SaveManager}. \code{SceneManager} nhận \code{ISceneFactory}. \code{GameApp} nhận \code{IInputSource}. \\
+\end{longtable}
+}
+
+Nhóm cũng ghi rõ chỗ \textbf{không} thêm interface: \code{SettingsStore} chỉ có một nơi dùng và một cách cài đặt, nên tạo interface cho nó không mang lại khả năng thay thế nào. Thêm interface ở đó chỉ làm mã dài hơn.
+
+\section{Các mẫu thiết kế}
+\label{section:patterns}
+Mẫu thiết kế là cách sắp xếp lớp đã có tên, dùng cho một loại vấn đề hay gặp~\cite{gof1994}. Bảng \ref{tab:patterns} tóm tắt các mẫu được dùng; các mục con giải thích từng mẫu chính.
+
+\begin{table}[H]
+	\centering
+	\small
+	\caption{Các mẫu thiết kế trong dự án}
+	\label{tab:patterns}
+	\begin{tabular}{|L{3cm}|L{5cm}|L{5.4cm}|}
+		\hline
+		\textbf{Mẫu} & \textbf{Vấn đề cần giải} & \textbf{Lớp tham gia} \\ \hline
+		Strategy & Đổi ``cách làm'' mà không đổi đối tượng chủ & \code{ICardEffect} (9 lớp), \code{IEnemyAI} (3 lớp) \\ \hline
+		State & Trận đấu cư xử khác nhau theo từng pha & \code{IBattleState} và 4 trạng thái \\ \hline
+		Observer & Core báo sự kiện mà không biết giao diện & \code{ICombatObserver}, \code{BattleHUDView} \\ \hline
+		Command & Mọi thao tác đi qua một cửa duy nhất & \code{IBattleCommand} và 3 lệnh \\ \hline
+		Factory Method & Dựng đối tượng từ dữ liệu JSON & \code{CardFactory}, \code{EffectRegistry}, \code{SceneLoader} \\ \hline
+		Template Method & Khung cố định, lớp con điền một bước & \code{Combatant::startTurn}, \code{Shop::buy} \\ \hline
+		Facade, Registry, RAII & Gom dịch vụ; đăng ký creator; tự giải phóng tài nguyên & \code{GameServices}, \code{AiRegistry}, các lớp bọc raylib \\ \hline
+	\end{tabular}
+\end{table}
+
+\subsection{Strategy --- hiệu ứng thẻ bài và AI của quái}
+\textit{Ý tưởng:} gói một ``cách làm'' vào một đối tượng, để đối tượng chủ có thể đổi cách làm mà không đổi mã của nó.
+\begin{itemize}
+	\item \textbf{Hiệu ứng:} \code{ICardEffect} có 9 lớp cài đặt: sát thương, sát thương thuần, Giáp, gán trạng thái, hồi máu, hút máu, mất máu, rút bài, nhận năng lượng. Đối tượng chủ là \code{Card}; cùng bộ hiệu ứng này còn được \code{Relic}, \code{Potion} và đòn của quái (\code{EnemyMove}) dùng lại.
+	\item \textbf{AI:} \code{IEnemyAI} có ba lớp: \code{SequenceAI} (đánh theo chuỗi lặp), \code{WeightedRandomAI} (chọn ngẫu nhiên có trọng số), \code{PhasedAI} (Trùm hai pha).
+\end{itemize}
+
+\textit{Vì sao không viết sáu lớp con cho sáu loại quái?} Vì khi đó chỉ số và thứ tự đòn sẽ nằm trong C++, trái với yêu cầu ``không có luật ẩn'' của đặc tả §5.3. Với Strategy, mỗi quái là một bản ghi JSON chọn một kiểu AI qua khóa \texttt{"ai": \{"type": ...\}}.
+
+\code{PhasedAI} là một chiến thuật chứa hai chiến thuật con, và mỗi lần chỉ giao việc cho đúng một trong hai (Đoạn mã \ref{lst:phased}).
+
+\begin{lstlisting}[style=cpp, caption={Trích core/include/game/core/ai/PhasedAI.h:24-28}, label={lst:phased}]
+IEnemyAI& current() noexcept { return phase_ == 1 ? *phase1_ : *phase2_; }
+const IEnemyAI& current() const noexcept { return phase_ == 1 ? *phase1_ : *phase2_; }
+
+std::unique_ptr<IEnemyAI> phase1_;  // composition
+std::unique_ptr<IEnemyAI> phase2_;  // composition
+\end{lstlisting}
+
+\subsection{State --- các pha của trận đấu}
+\textit{Ý tưởng:} mỗi trạng thái là một lớp; đối tượng chủ giữ ``trạng thái hiện tại'' và chuyển mọi yêu cầu cho nó.
+
+\begin{lstlisting}[style=cpp, caption={Trích core/include/game/core/IBattleState.h:11-19}, label={lst:ibattlestate}]
+class IBattleState {
+public:
+    virtual ~IBattleState() = default;
+    virtual BattlePhase phase() const = 0;
+    virtual void enter() = 0;
+    virtual CommandResult handlePlayCard(const PlayCardCommand& cmd) = 0;
+    virtual CommandResult handleUsePotion(const UsePotionCommand& cmd) = 0;
+    virtual CommandResult endTurn() = 0;
+};
+\end{lstlisting}
+
+Bốn trạng thái là \code{PlayerTurnState}, \code{EnemyTurnState}, \code{VictoryState}, \code{DefeatState}. \code{CombatEngine} sở hữu cả bốn và giữ con trỏ \code{current_}. Luồng ngoại lệ ``đang lượt quái thì không đánh bài được'' của UC03 không cần câu \texttt{if} nào trong engine: \code{EnemyTurnState::handlePlayCard} chỉ đơn giản trả \code{NotPlayerTurn}.
+
+Chuyển trạng thái được xếp hàng rồi mới thực hiện (\code{requestTransition} rồi \code{runTransitions}), để một trạng thái không bị thay thế khi hàm của chính nó đang chạy dở. State còn xuất hiện ở cấp ứng dụng: mỗi màn hình là một \code{Scene}, \code{SceneManager} giữ ngăn xếp các màn (mục \ref{section:presentation}).
+
+\subsection{Observer --- giao diện nghe sự kiện của trận đấu}
+\textit{Ý tưởng:} đối tượng phát sự kiện không biết ai đang nghe; ai quan tâm thì tự đăng ký.
+
+\begin{lstlisting}[style=cpp, caption={Trích core/include/game/core/ICombatObserver.h:17-19}, label={lst:observer}]
+virtual void onHpChanged(const Combatant& /*who*/, int /*oldHp*/, int /*newHp*/) {}
+virtual void onBlockChanged(const Combatant& /*who*/, int /*newBlock*/) {}
+virtual void onStatusesChanged(const Combatant& /*who*/) {}
+\end{lstlisting}
+
+\code{CombatEngine} là bên phát (\code{attach} / \code{detach}). \code{app::BattleHUDView} là bên nghe; nó đăng ký trong constructor và hủy đăng ký trong destructor, nên không thể quên hủy. \textit{Vì sao cần:} core không được gọi hàm vẽ. Nhờ Observer, core chỉ ``thông báo'' máu vừa đổi; việc hiện số sát thương bay lên là chuyện của giao diện. Bộ kiểm thử cũng dùng cơ chế này: một observer ghi lại thứ tự sự kiện để kiểm tra.
+
+\subsection{Command --- thao tác của người chơi là một đối tượng}
+
+\begin{lstlisting}[style=cpp, caption={Trích core/include/game/core/IBattleCommand.h:13-17}, label={lst:command}]
+class IBattleCommand {
+public:
+    virtual ~IBattleCommand() = default;
+    virtual CommandResult execute(IBattleState& state) const = 0;
+};
+\end{lstlisting}
+
+Có ba lệnh: \code{PlayCardCommand}, \code{UsePotionCommand}, \code{EndTurnCommand}. Giao diện chỉ có \textbf{một} cửa vào trận đấu là \code{CombatEngine::execute(command)}. Người chơi thật, bot tự chơi trong kiểm thử và công cụ cân bằng đều đi qua đúng cửa này, nên không có đường tắt nào bỏ qua luật.
+
+\subsection{Factory Method --- dựng đối tượng từ dữ liệu}
+\code{CardFactory}, \code{RelicFactory}, \code{PotionFactory} cài đặt các interface \code{ICardFactory}, \code{IRelicFactory}, \code{IPotionFactory} do core khai báo; \code{EnemyFactory} dựng quái kèm AI. \code{EffectRegistry} ánh xạ chuỗi \texttt{"type"} trong JSON sang một ``creator'' biết tạo lớp hiệu ứng tương ứng (Đoạn mã \ref{lst:registry}).
+
+\begin{lstlisting}[style=cpp, caption={Trích infrastructure/src/factories/EffectRegistry.cpp:52-54}, label={lst:registry}]
+registry.add("damage", std::make_unique<MultiHitEffectCreator<DamageEffect>>());
+registry.add("pureDamage", std::make_unique<MultiHitEffectCreator<PureDamageEffect>>());
+registry.add("block", std::make_unique<TargetedEffectCreator<BlockEffect>>());
+\end{lstlisting}
+
+\textit{Vì sao cần:} nơi cần một lá bài (thưởng sau trận, cửa hàng, nạp save) chỉ nói ``cho tôi lá có id \texttt{bash}'', không cần biết lá đó gồm những hiệu ứng nào và đọc từ đâu.
+
+\subsection{Template Method --- khung cố định, lớp con điền một bước}
+
+\begin{lstlisting}[style=cpp, caption={Trích core/src/Combatant.cpp:105-108}, label={lst:template}]
+void Combatant::startTurn() {
+    clearBlock();
+    onStartTurn();
+}
+\end{lstlisting}
+
+\code{startTurn} không phải hàm ảo: bước ``xóa Giáp cũ đầu lượt'' là chung và lớp con không đổi được. Lớp con chỉ điền bước \code{onStartTurn()} (người chơi hồi năng lượng, quái không làm gì). \code{Shop::buy} dùng cùng ý tưởng: thứ tự kiểm tra cố định, từng loại hàng điền \code{precheck} và \code{grantTo}.
+
+\subsection{Các mẫu phụ}
+\begin{itemize}
+	\item \textbf{Facade:} \code{infra::GameServices} gom dữ liệu đã nạp cùng các factory và dịch vụ vào một đối tượng, để tầng app nhận một tham số thay vì mười.
+	\item \textbf{Registry:} \code{EffectRegistry}, \code{AiRegistry} (phục vụ nguyên lý mở/đóng).
+	\item \textbf{RAII:} font, âm thanh, ảnh, cửa sổ raylib được bọc trong lớp tự giải phóng ở destructor. Nghĩa đơn giản: tài nguyên được trả lại đúng lúc đối tượng giữ nó bị hủy, không cần nhớ gọi hàm ``đóng''.
+	\item \textbf{Strategy cho nguồn nhập liệu:} \code{IInputSource} với hai lớp \code{RaylibInput} và \code{ScriptedInput} (mục \ref{section:presentation}).
+\end{itemize}
+
+\section{Sáu loại quan hệ UML}
+\label{section:uml-relations}
+Đặc tả §7.2 yêu cầu thể hiện sáu loại quan hệ giữa các lớp. Bảng \ref{tab:relations} cho biết mỗi loại được viết thế nào trong C++ và ai sở hữu, ai chỉ mượn.
+
+{\footnotesize
+\begin{longtable}{|c|L{2.1cm}|L{3.2cm}|L{4.0cm}|L{3.0cm}|}
+	\caption{Sáu loại quan hệ UML của đặc tả §7.2 trong mã}\label{tab:relations}\\
+	\hline
+	\textbf{\#} & \textbf{Loại quan hệ} & \textbf{Trong đặc tả} & \textbf{Trong mã} & \textbf{Sở hữu hay mượn} \\ \hline
+	\endfirsthead
+	\hline
+	\textbf{\#} & \textbf{Loại quan hệ} & \textbf{Trong đặc tả} & \textbf{Trong mã} & \textbf{Sở hữu hay mượn} \\ \hline
+	\endhead
+	\hline
+	\endfoot
+	\hline
+	\endlastfoot
+	1 & Kế thừa & \code{Player}, \code{Enemy} $\rightarrow$ \code{Combatant} & \code{class Player final : public Combatant} & --- \\ \hline
+	2 & Thực thi interface & \code{DamageEffect}, \code{BlockEffect} $\rightarrow$ \code{ICardEffect}; hai trạng thái lượt $\rightarrow$ \code{IBattleState} & \code{: public ICardEffect}, \code{: public IBattleState} & --- \\ \hline
+	3 & Hợp thành (sống chết cùng nhau) & \code{Card} $\blacklozenge$ 1..* \code{ICardEffect} & \code{std::vector<std::unique_ptr<ICardEffect>> effects_} trong \code{CardVersion} & Lá bài bị hủy thì hiệu ứng bị hủy theo. \\ \hline
+	3 & Hợp thành (sống chết cùng nhau) & \code{CombatEngine} $\blacklozenge$ 1 \code{DeckManager} & thành viên \code{DeckManager deck_;} & Hết trận, các chồng bài biến mất. \\ \hline
+	4 & Tụ hợp (chỉ mượn) & \code{CombatEngine} $\lozenge$ \code{Player}, 1..* \code{Enemy} & \code{Player& player_;}, \code{std::vector<Enemy*> enemies_;} & \code{Player} thuộc \code{RunSession}, sống qua 10 tầng. \\ \hline
+	4 & Tụ hợp (chỉ mượn) & \code{RunSession} $\lozenge$ 10 \code{StageNode} & \code{std::vector<StageNode*> stages_;} & Các nút thuộc \code{RunBundle}. \\ \hline
+	5 & Liên kết & \code{CombatEngine} $\rightarrow$ \code{IBattleState} & \code{IBattleState* current_} & Trỏ tới một trong bốn trạng thái. \\ \hline
+	5 & Liên kết & \code{BattleHUDView} $\rightarrow$ \code{CombatEngine} & \code{core::CombatEngine& engine_;} + \code{attach(*this)} & Chiều từ giao diện xuống core. \\ \hline
+	6 & Phụ thuộc (dùng tạm) & \code{SaveManager} $\dashrightarrow$ \code{RunSession} & \code{void save(const core::RunSession& session) const} & Chỉ là tham số, không giữ lại. \\ \hline
+	6 & Phụ thuộc (dùng tạm) & \code{CardFactory} $\dashrightarrow$ \code{Card} & \code{createCard} trả \code{std::unique_ptr<Card>} & Tạo ra rồi trao quyền sở hữu cho nơi gọi. \\
+\end{longtable}
+}
+
+Ba chỗ mã \textbf{cố ý khác} lời văn của đặc tả, kèm lý do:
+\begin{enumerate}
+	\item \textbf{\code{Enemy} $\rightarrow$ \code{IEnemyAI} là hợp thành, không chỉ là liên kết.} Trong mã là \code{std::unique_ptr<IEnemyAI> ai_}. AI có trạng thái riêng của từng con quái (đang ở bước nào của chuỗi đòn, Trùm đang ở pha mấy). Hai con Goblin ở tầng 4 không được dùng chung một AI, nên AI phải sinh ra và mất đi cùng con quái. Chiều quan hệ vẫn đúng như đặc tả.
+	\item \textbf{\code{RunSession} $\rightarrow$ \code{Card} là hợp thành gián tiếp.} \code{RunSession} sở hữu \code{Player}, \code{Player} sở hữu các lá của bộ bài chính. Lý do: \code{Player} là nguồn sự thật duy nhất về máu, Vàng, bộ bài. Ý ``tụ hợp'' của đặc tả vẫn có ở dạng lưu: \code{RunSnapshot} chỉ giữ danh sách id lá bài, còn định nghĩa lá bài nằm trong catalog và tồn tại suốt chương trình.
+	\item \textbf{\code{CardFactory} không phụ thuộc trực tiếp \code{DamageEffect} / \code{BlockEffect}.} Nó chỉ biết \code{ICardEffect} và \code{EffectRegistry}. Tên lớp hiệu ứng cụ thể chỉ xuất hiện ở một chỗ là \code{EffectRegistry::withDefaults}, nên thêm hiệu ứng mới không phải sửa \code{CardFactory}.
+\end{enumerate}
+
+\end{document}

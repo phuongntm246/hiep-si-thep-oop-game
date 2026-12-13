@@ -1,0 +1,50 @@
+% Thiết lập gói listings cho mã C++ và JSON.
+% Phông mã: Inconsolata (gói inconsolata, có sẵn trên Overleaf), hẹp hơn Courier nên ít phải xuống dòng.
+% Không dùng minted nên không cần shell-escape; biên dịch được trên Overleaf như bình thường.
+\definecolor{codebg}{RGB}{247,247,247}
+\definecolor{codeframe}{RGB}{200,200,200}
+\definecolor{codekw}{RGB}{0,0,160}
+\definecolor{codecomment}{RGB}{0,110,0}
+\definecolor{codestring}{RGB}{160,30,30}
+
+\renewcommand{\lstlistingname}{Đoạn mã}
+\AtBeginDocument{\counterwithin{lstlisting}{chapter}}
+
+\lstset{
+	basicstyle=\fontencoding{T1}\fontfamily{zi4}\selectfont\footnotesize,
+	keywordstyle=\color{codekw}\bfseries,
+	commentstyle=\color{codecomment},
+	stringstyle=\color{codestring},
+	backgroundcolor=\color{codebg},
+	frame=single,
+	rulecolor=\color{codeframe},
+	framesep=3pt,
+	xleftmargin=4pt,
+	xrightmargin=4pt,
+	breaklines=true,
+	breakatwhitespace=false,
+	postbreak=\mbox{\textcolor{gray}{$\hookrightarrow$}\space},
+	columns=fullflexible,
+	keepspaces=true,
+	showstringspaces=false,
+	tabsize=4,
+	captionpos=t,
+	abovecaptionskip=2pt,
+	belowskip=6pt,
+	upquote=true,
+	% Chữ tiếng Việt trong mã: bọc trong (*@ ... @*) để LaTeX xử lý như văn bản thường.
+	escapeinside={(*@}{@*)},
+}
+
+\lstdefinestyle{cpp}{
+	language=C++,
+	morekeywords={override, final, noexcept, nullptr, constexpr, size_t, uint32_t},
+}
+
+\lstdefinelanguage{json}{
+	morestring=[b]",
+}
+\lstdefinestyle{json}{
+	language=json,
+	stringstyle=\color{codestring},
+}

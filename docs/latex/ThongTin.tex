@@ -1,0 +1,31 @@
+% =====================================================================
+% THÔNG TIN CẦN ĐIỀN — chỉ sửa phần nằm trong ngoặc nhọn cuối mỗi dòng.
+% Chỗ nào còn \dien{...} sẽ hiện chữ đỏ trong ngoặc vuông trên PDF,
+% để dễ thấy chỗ chưa điền. Điền xong thì thay cả \dien{...} bằng chữ thường,
+% ví dụ: \newcommand{\TenSinhVienMot}{Nguyễn Văn A}
+% =====================================================================
+\newcommand{\dien}[1]{\textcolor{red}{[#1]}}
+
+% --- Sinh viên (nhóm 2 thành viên: TV1 Logic lõi & AI, TV2 Dữ liệu & giao diện) ---
+\newcommand{\TenSinhVienMot}{\dien{Họ và tên}}
+\newcommand{\MSSVMot}{\dien{MSSV}}
+\newcommand{\EmailMot}{\dien{email@sis.hust.edu.vn}}
+\newcommand{\TenSinhVienHai}{\dien{Họ và tên}}
+\newcommand{\MSSVHai}{\dien{MSSV}}
+\newcommand{\EmailHai}{\dien{email@sis.hust.edu.vn}}
+
+% --- Lớp học và giảng viên ---
+\newcommand{\MaLop}{\dien{Mã lớp}}
+\newcommand{\TenGiangVien}{\dien{Học hàm, học vị, họ và tên}}
+\newcommand{\TenKhoa}{\dien{Tên khoa / trường}}
+
+% --- Thời gian ---
+\newcommand{\NgayBatDau}{\dien{dd/mm/yyyy}}
+\newcommand{\HanNop}{\dien{dd/mm/yyyy}}
+\newcommand{\NoiThoiGian}{HÀ NỘI, 12/2026}
+
+% --- Đề tài (đã điền sẵn) ---
+\newcommand{\TenHocPhan}{Lập trình Hướng đối tượng}
+\newcommand{\MaHocPhan}{MI4090}
+\newcommand{\TenDeTai}{Hiệp Sĩ Thép}
+\newcommand{\MoTaDeTai}{Game thẻ bài vượt ải 10 tầng theo lượt, viết bằng C++17 và raylib}
