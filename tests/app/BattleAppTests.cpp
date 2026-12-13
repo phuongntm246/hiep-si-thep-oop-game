@@ -215,6 +215,59 @@ TEST_CASE("BattleLayout fits 10 cards inside screen width") {
     CHECK(layout.handCard(0, 10).y > layout.playLineY());
 }
 
+TEST_CASE("BattleLayout fans the hand as a symmetric arc that stays on screen") {
+    app::BattleLayout layout;
+    for (std::size_t n = 1; n <= 10; ++n) {
+        CAPTURE(n);
+        for (std::size_t i = 0; i < n; ++i) {
+            const app::Rect card = layout.handCard(i, n);
+            const app::Rect mirror = layout.handCard(n - 1 - i, n);
+            CHECK(card.y + card.height <= app::kScreenHeight);
+            CHECK(card.y > layout.playLineY());
+            // Mirror image around the screen centre: same height, opposite tilt.
+            CHECK(card.center().x + mirror.center().x == doctest::Approx(app::kScreenWidth));
+            CHECK(card.y == doctest::Approx(mirror.y));
+            CHECK(layout.handCardAngle(i, n) == doctest::Approx(-layout.handCardAngle(n - 1 - i, n)));
+            if (i > 0) {
+                CHECK(layout.handCardAngle(i, n) > layout.handCardAngle(i - 1, n));  // leaning left -> right
+            }
+        }
+        CHECK(layout.handCard(0, n).y >= layout.handCard(n / 2, n).y);  // outer cards sit lower than the middle
+    }
+    CHECK(layout.handCardAngle(0, 1) == doctest::Approx(0.0f));
+}
+
+TEST_CASE("BattleLayout keeps the hand clear of the other clickable HUD parts") {
+    app::BattleLayout layout;
+    const auto overlaps = [](const app::Rect& a, const app::Rect& b) {
+        return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    };
+    const app::Vec2 orb = layout.energyOrb();
+    for (std::size_t i = 0; i < 10; ++i) {
+        const app::Rect card = layout.handCard(i, 10);
+        CAPTURE(i);
+        CHECK_FALSE(overlaps(card, layout.endTurnButton()));
+        CHECK_FALSE(overlaps(card, layout.drawPile()));
+        CHECK_FALSE(overlaps(card, layout.discardPile()));
+        CHECK_FALSE(overlaps(card, layout.exhaustPile()));
+        CHECK_FALSE(card.contains(orb));
+    }
+    // A card dropped on an enemy or on the hero must land above the play line.
+    CHECK(layout.enemy(0, 1).y + layout.enemy(0, 1).height < layout.playLineY());
+    CHECK(layout.player().y + layout.player().height < layout.playLineY());
+    // HP bar, name and status badges of every figure stay visible and hoverable next to the End Turn button.
+    CHECK_FALSE(overlaps(layout.endTurnButton(), layout.combatantFooter(layout.player())));
+    for (std::size_t count = 1; count <= 3; ++count) {
+        for (std::size_t i = 0; i < count; ++i) {
+            CAPTURE(count);
+            CAPTURE(i);
+            CHECK_FALSE(overlaps(layout.endTurnButton(), layout.enemy(i, count)));
+            CHECK_FALSE(overlaps(layout.endTurnButton(), layout.combatantFooter(layout.enemy(i, count))));
+            CHECK(layout.enemy(i, count).x + layout.enemy(i, count).width <= app::kScreenWidth);
+        }
+    }
+}
+
 TEST_CASE("BattleHUDView queues animations for engine events and detaches") {
     InputBattle b;
     {

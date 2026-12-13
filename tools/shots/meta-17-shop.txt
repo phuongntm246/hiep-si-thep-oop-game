@@ -1,0 +1,10 @@
+# Shop on floor 7 with too little gold: the clicked card shakes and "Không đủ Vàng" appears (UC08).
+wait 1.6
+click 640 423
+wait 2.0
+click 810 363
+wait 2.0
+click 460 230
+wait 0.3
+shot docs/screenshots/17-shop-not-enough-gold.png
+quit

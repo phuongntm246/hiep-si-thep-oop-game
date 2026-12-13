@@ -1,0 +1,10 @@
+# Treasure event on floor 3, hovering the first option.
+wait 1.6
+click 640 423
+wait 2.0
+click 357 258
+wait 1.8
+move 244 380
+wait 0.5
+shot docs/screenshots/10-event-treasure.png
+quit

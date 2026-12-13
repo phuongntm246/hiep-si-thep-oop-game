@@ -1,0 +1,55 @@
+# Floor 1 won with a prepared deck -> reward screen (gold + 3 cards), hovering the middle card.
+wait 1.6
+click 640 423
+wait 2.0
+click 130 392
+wait 3.0
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key E
+wait 4.5
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key E
+wait 4.5
+wait 3.0
+move 640 400
+wait 0.5
+shot docs/screenshots/08-reward.png
+quit

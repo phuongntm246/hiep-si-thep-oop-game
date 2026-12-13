@@ -1,0 +1,18 @@
+# Rest site on floor 5: the two choices, the smith picker with before/after preview, the outcome.
+wait 1.6
+click 640 423
+wait 2.0
+click 583 491
+wait 1.8
+move 273 350
+wait 0.5
+shot docs/screenshots/11-rest-site.png
+click 1007 350
+wait 0.6
+move 264 221
+wait 0.5
+shot docs/screenshots/12-rest-smith.png
+click 264 221
+wait 0.9
+shot docs/screenshots/13-rest-done.png
+quit

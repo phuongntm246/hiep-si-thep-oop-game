@@ -1,0 +1,14 @@
+# 1 HP on floor 1: ending the turn loses the run -> defeat summary (UC06).
+wait 1.6
+click 640 423
+wait 2.0
+click 470 377
+wait 3.0
+key E
+wait 5.0
+key E
+wait 5.0
+key E
+wait 6.0
+shot docs/screenshots/18-result-defeat.png
+quit

@@ -15,6 +15,8 @@ public:
 
     virtual void draw(const ResourceCache& res) const = 0;
     virtual bool handle(const app::InputSnapshot& input) = 0;  // true = the widget consumed the input
+    // Advances hover/press tweens by the scene's (animation-speed scaled) frame time; static widgets ignore it.
+    virtual void update(float /*dtSeconds*/) {}
 
     const app::Rect& bounds() const noexcept { return bounds_; }
     void setBounds(const app::Rect& bounds) noexcept { bounds_ = bounds; }

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "seed": 7,
+  "currentStage": 4,
+  "player": {"currentHp": 71, "maxHp": 80, "gold": 149},
+  "masterDeck": [
+    {"id": "strike", "upgraded": false}, {"id": "strike", "upgraded": false}, {"id": "strike", "upgraded": false},
+    {"id": "strike", "upgraded": false}, {"id": "strike", "upgraded": false}, {"id": "defend", "upgraded": false},
+    {"id": "defend", "upgraded": false}, {"id": "defend", "upgraded": false}, {"id": "defend", "upgraded": false},
+    {"id": "bash", "upgraded": false}, {"id": "cleave", "upgraded": false}, {"id": "seeing_red", "upgraded": false},
+    {"id": "battle_trance", "upgraded": false}, {"id": "intimidate", "upgraded": false}
+  ],
+  "relics": ["prep_bag"],
+  "potions": ["health_potion", "fire_potion"],
+  "stats": {"enemiesKilled": 2, "elitesKilled": 0, "bossDefeated": false}
+}

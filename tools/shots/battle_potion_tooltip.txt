@@ -1,0 +1,9 @@
+# New run -> stage 1; hover the starting Bình Máu in the potion belt.
+wait 1.6
+click 640 351
+wait 1.8
+click 130 392
+wait 3.0
+move 44 84
+wait 0.5
+shot docs/screenshots/06-battle-potion-tooltip.png

@@ -1,0 +1,4 @@
+# Broken data file -> fatal data-load screen.
+wait 1.5
+shot docs/screenshots/20-error.png
+quit

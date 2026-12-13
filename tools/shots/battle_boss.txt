@@ -1,0 +1,49 @@
+# Prepared save (stage 10): Bludgeon+ the Chúa Tể Hắc Ám below 75 HP -> phase 2 banner, aura and new intent.
+wait 1.6
+click 640 423          # Tiếp tục hành trình
+wait 1.8
+click 1150 348         # map node 10
+wait 3.0
+shot tools/shots/out/boss-start.png
+key 1
+click 900 240
+wait 0.9
+key 1
+click 900 240
+wait 0.9
+key 1
+click 900 240
+wait 0.9
+key E
+wait 6.0
+key 1
+click 900 240
+wait 0.3
+shot tools/shots/out/boss-turn2a.png
+wait 0.3
+shot tools/shots/out/boss-turn2b.png
+wait 0.3
+shot tools/shots/out/boss-turn2c.png
+wait 0.3
+shot tools/shots/out/boss-turn2d.png
+wait 0.3
+shot tools/shots/out/boss-turn2e.png
+key 1
+click 900 240
+wait 0.3
+shot tools/shots/out/boss-turn2f.png
+wait 0.3
+shot tools/shots/out/boss-turn2g.png
+wait 0.3
+shot tools/shots/out/boss-turn2h.png
+wait 0.3
+shot tools/shots/out/boss-turn2i.png
+wait 0.6
+key 1
+click 900 240
+wait 1.5
+key E
+wait 6.5
+move 900 110           # phase-2 intent: 20 base + 4 Strength = 24
+wait 0.6
+shot docs/screenshots/21-battle-boss-phase2.png

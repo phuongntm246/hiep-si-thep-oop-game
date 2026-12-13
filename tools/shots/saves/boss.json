@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "seed": 7,
+  "currentStage": 10,
+  "player": {"currentHp": 74, "maxHp": 80, "gold": 61},
+  "masterDeck": [
+    {"id": "bludgeon", "upgraded": true}, {"id": "bludgeon", "upgraded": true},
+    {"id": "bludgeon", "upgraded": true}, {"id": "bludgeon", "upgraded": true},
+    {"id": "bludgeon", "upgraded": true}, {"id": "bludgeon", "upgraded": true},
+    {"id": "impervious", "upgraded": false}, {"id": "reaper", "upgraded": false},
+    {"id": "offering", "upgraded": false}, {"id": "blood_drain", "upgraded": true},
+    {"id": "defend", "upgraded": true}, {"id": "twin_strike", "upgraded": false}
+  ],
+  "relics": ["demon_blood", "war_drum", "iron_anchor", "blood_vial"],
+  "potions": ["energy_potion", "strength_potion", "weak_potion"],
+  "stats": {"enemiesKilled": 6, "elitesKilled": 1, "bossDefeated": false}
+}

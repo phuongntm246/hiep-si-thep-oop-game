@@ -1,0 +1,8 @@
+# Continue at floor 6, then click a locked node: shake + toast, nothing changes (UC02).
+wait 1.6
+click 640 423
+wait 2.0
+click 810 363
+wait 0.25
+shot docs/screenshots/04-map-progress.png
+quit

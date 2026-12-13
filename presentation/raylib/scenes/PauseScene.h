@@ -1,6 +1,7 @@
 #pragma once
 
 #include "scenes/UiScene.h"
+#include "widgets/Decor.h"
 
 #include <game/app/PauseController.h>
 
@@ -29,6 +30,7 @@ private:
     Button yes_;
     Button no_;
     Confirm confirm_ = Confirm::None;
+    decor::AnimClock clock_;
 };
 
 }  // namespace game::ui

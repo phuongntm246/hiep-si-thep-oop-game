@@ -1,0 +1,42 @@
+# Prepared save (stage 6, Hiệp Sĩ Hắc Ám): elite hall, a large fanned hand, exhaust dissolve, rejected card.
+wait 1.6
+click 640 423          # Tiếp tục hành trình
+wait 1.8
+click 697 483          # map node 6
+wait 3.0
+shot tools/shots/out/elite-start.png
+key 1
+click 900 240
+wait 0.12
+shot tools/shots/out/elite-play-a.png
+wait 0.12
+shot tools/shots/out/elite-play-b.png
+wait 0.8
+key 1
+click 900 240
+wait 0.9
+key 1
+click 900 240
+wait 0.9
+key 1
+click 900 240
+wait 1.0
+move 640 300
+shot tools/shots/out/elite-hand.png
+move 500 640
+wait 0.6
+shot tools/shots/out/elite-hand-hover.png
+key 1
+click 900 240
+wait 0.9
+key 1
+click 900 240
+wait 0.9
+key 1
+click 900 240
+wait 0.15
+shot tools/shots/out/elite-rejected.png
+wait 1.0
+key E
+wait 1.2
+shot tools/shots/out/elite-enemy-turn.png

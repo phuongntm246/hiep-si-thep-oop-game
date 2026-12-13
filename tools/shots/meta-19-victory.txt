@@ -1,0 +1,297 @@
+# Boss on floor 10 beaten with a prepared deck -> boss reward -> victory summary.
+wait 1.6
+click 640 423
+wait 2.0
+click 1150 348
+wait 3.0
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key E
+wait 4.5
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key E
+wait 4.5
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key E
+wait 4.5
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key E
+wait 4.5
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key E
+wait 4.5
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key E
+wait 4.5
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key E
+wait 4.5
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key E
+wait 4.5
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key E
+wait 4.5
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key E
+wait 4.5
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key E
+wait 4.5
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key E
+wait 4.5
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key 1
+wait 0.15
+click 640 236
+wait 0.45
+key E
+wait 4.5
+wait 4.0
+click 640 646
+wait 4.0
+shot docs/screenshots/19-result-victory.png
+quit

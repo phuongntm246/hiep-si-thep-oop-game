@@ -1,0 +1,61 @@
+# Full stage-1 battle by keyboard + clicks, proving input still works end to end: digit selects a card, a click
+# on the enemy plays it (targeted or not), E ends the turn. Ends on the reward screen.
+wait 1.6
+click 640 351
+wait 1.8
+click 130 392
+wait 3.0
+key 1
+click 900 260
+wait 0.9
+key 1
+click 900 260
+wait 0.9
+key 1
+click 900 260
+wait 0.9
+key E
+wait 5.0
+key 1
+click 900 260
+wait 0.9
+key 1
+click 900 260
+wait 0.9
+key 1
+click 900 260
+wait 0.9
+key E
+wait 5.0
+key 1
+click 900 260
+wait 0.9
+key 1
+click 900 260
+wait 0.9
+key 1
+click 900 260
+wait 0.9
+key E
+wait 5.0
+key 1
+click 900 260
+wait 0.9
+key 1
+click 900 260
+wait 0.9
+key 1
+click 900 260
+wait 0.9
+key E
+wait 5.0
+key 1
+click 900 260
+wait 0.9
+key 1
+click 900 260
+wait 0.9
+key 1
+click 900 260
+wait 3.0
+shot tools/shots/out/victory-end.png

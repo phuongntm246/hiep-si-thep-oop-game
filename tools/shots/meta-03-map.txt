@@ -1,0 +1,8 @@
+# New run -> map at floor 1, hovering the open node.
+wait 1.6
+click 640 351
+wait 2.0
+move 130 392
+wait 0.4
+shot docs/screenshots/03-map.png
+quit

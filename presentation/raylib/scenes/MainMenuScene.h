@@ -1,6 +1,7 @@
 #pragma once
 
 #include "scenes/UiScene.h"
+#include "widgets/Decor.h"
 
 #include <game/app/MainMenuController.h>
 
@@ -25,7 +26,7 @@ private:
     Button continue_;
     Button settings_;
     Button quit_;
-    float time_ = 0.0f;
+    decor::AnimClock clock_;
 };
 
 }  // namespace game::ui

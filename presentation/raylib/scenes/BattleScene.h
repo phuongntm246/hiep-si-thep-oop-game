@@ -20,8 +20,9 @@ public:
     void draw() const override;
 
 private:
-    app::BattleController controller_;  // composition: the battle lives with the scene
-    BattleHUDRenderer hud_;                 // declared after controller_ -> destroyed first
+    const infra::GameSettings& settings_;  // association: live animation speed
+    app::BattleController controller_;     // composition: the battle lives with the scene
+    BattleHUDRenderer hud_;                // declared after controller_ -> destroyed first
     Toast toast_;
 };
 

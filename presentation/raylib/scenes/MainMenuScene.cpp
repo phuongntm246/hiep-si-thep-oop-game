@@ -10,11 +10,32 @@ namespace game::ui {
 
 namespace {
 
-constexpr float kButtonWidth = 340.0f;
+constexpr float kButtonWidth = 360.0f;
 constexpr float kButtonHeight = 58.0f;
 constexpr float kButtonX = (app::kScreenWidth - kButtonWidth) / 2.0f;
+constexpr float kCenterX = app::kScreenWidth / 2.0f;
 
-app::Rect menuSlot(int row) { return app::Rect{kButtonX, 330.0f + 76.0f * static_cast<float>(row), kButtonWidth, kButtonHeight}; }
+app::Rect menuSlot(int row) {
+    return app::Rect{kButtonX, 322.0f + 72.0f * static_cast<float>(row), kButtonWidth, kButtonHeight};
+}
+
+// Slowly turning rune circle behind the title.
+void drawSigil(Vector2 c, float time, float opacity) {
+    const Color gold = decor::alpha(theme::gold, 0.30f * opacity);
+    decor::glow(c, 330.0f, decor::alpha(Color{255, 150, 60, 255}, 0.13f * opacity));
+    DrawRing(c, 150.0f, 152.0f, 0.0f, 360.0f, 96, gold);
+    DrawRing(c, 122.0f, 123.0f, 0.0f, 360.0f, 96, decor::alpha(gold, 0.6f));
+    for (int i = 0; i < 24; ++i) {
+        const float angle = time * 0.12f + static_cast<float>(i) * 0.2618f;
+        const float inner = i % 2 == 0 ? 126.0f : 136.0f;
+        DrawLineEx(Vector2{c.x + inner * std::cos(angle), c.y + inner * std::sin(angle)},
+                   Vector2{c.x + 148.0f * std::cos(angle), c.y + 148.0f * std::sin(angle)}, 2.0f, gold);
+    }
+    for (int i = 0; i < 6; ++i) {
+        const float angle = -time * 0.08f + static_cast<float>(i) * 1.0472f;
+        DrawPoly(Vector2{c.x + 164.0f * std::cos(angle), c.y + 164.0f * std::sin(angle)}, 4, 6.0f, 0.0f, gold);
+    }
+}
 
 }  // namespace
 
@@ -24,11 +45,13 @@ MainMenuScene::MainMenuScene(app::SceneNavigator& nav, const SceneContext& ctx)
       newRun_(app::text::kNewRun, menuSlot(0), ButtonStyle::Primary),
       continue_(app::text::kContinue, menuSlot(1)),
       settings_(app::text::kSettings, menuSlot(2)),
-      quit_(app::text::kQuit, menuSlot(3), ButtonStyle::Danger) {}
+      quit_(app::text::kQuit, menuSlot(3), ButtonStyle::Danger),
+      clock_(&ctx.services.settings) {}
 
 void MainMenuScene::refresh() {
     controller_.refresh();
     continue_.setEnabled(controller_.canContinue());
+    continue_.setDisabledReason(controller_.notice());
 }
 
 void MainMenuScene::onEnter() { refresh(); }
@@ -41,6 +64,7 @@ void MainMenuScene::handleInput(const app::InputSnapshot& input) {
     } else if (clicked(continue_, input)) {
         controller_.continueRun();
         continue_.setEnabled(controller_.canContinue());
+        continue_.setDisabledReason(controller_.notice());
     } else if (clicked(settings_, input)) {
         controller_.openSettings();
     } else if (clicked(quit_, input)) {
@@ -48,33 +72,59 @@ void MainMenuScene::handleInput(const app::InputSnapshot& input) {
     }
 }
 
-void MainMenuScene::update(float dtSeconds) { time_ += dtSeconds; }
+void MainMenuScene::update(float dtSeconds) {
+    clock_.tick(dtSeconds);
+    Button* const buttons[] = {&newRun_, &continue_, &settings_, &quit_};
+    for (int i = 0; i < 4; ++i) {
+        buttons[i]->setReveal(clock_.progress(0.30f + 0.09f * static_cast<float>(i), 0.40f));
+        buttons[i]->update(clock_.step());
+    }
+}
 
 void MainMenuScene::draw() const {
-    draw::backgroundGradient();
-    // Decorative embers drifting upwards.
-    for (int i = 0; i < 40; ++i) {
-        const float fi = static_cast<float>(i);
-        const float x = std::fmod(fi * 97.0f + 13.0f, app::kScreenWidth);
-        const float y = app::kScreenHeight - std::fmod(time_ * (18.0f + fi) + fi * 53.0f, app::kScreenHeight);
-        DrawCircleV(Vector2{x + 8.0f * std::sin(time_ + fi), y}, 1.5f + std::fmod(fi, 3.0f),
-                    Fade(theme::energy, 0.25f + 0.15f * std::sin(time_ * 2.0f + fi)));
-    }
-    draw::textCentered(res(), FontRole::Title, app::text::kGameTitle, Vector2{app::kScreenWidth / 2.0f, 170.0f},
-                       theme::gold);
-    draw::textCentered(res(), FontRole::Body, "Leo 10 tầng ngục tối bằng bộ bài của bạn",
-                       Vector2{app::kScreenWidth / 2.0f, 235.0f}, theme::textDim);
+    const float time = clock_.time();
+    decor::backdrop(decor::Mood::Menu, time);
+
+    // Key art: the knight on the left faces the Dark Lord on the right (both slide in and breathe slightly).
+    const float artIn = decor::easeOutCubic(clock_.progress(0.1f, 0.9f));
+    const float breath = 4.0f * std::sin(time * 1.3f);
+    decor::glow(Vector2{226.0f, 470.0f}, 250.0f, decor::alpha(Color{255, 180, 80, 255}, 0.14f * artIn));
+    draw::iconShaded(res(), icons::kHero, Vector2{226.0f - (1.0f - artIn) * 60.0f, 462.0f + breath}, 330.0f,
+                     Color{255, 226, 160, 255}, Color{150, 90, 40, 255}, 0.0f, 0.62f * artIn);
+    decor::glow(Vector2{1054.0f, 470.0f}, 250.0f, decor::alpha(Color{220, 50, 70, 255}, 0.15f * artIn));
+    draw::iconShaded(res(), icons::enemy(res(), "dark_lord"), Vector2{1054.0f + (1.0f - artIn) * 60.0f, 462.0f - breath}, 330.0f,
+                     Color{240, 110, 120, 255}, Color{90, 20, 40, 255}, 0.0f, 0.55f * artIn);
+
+    const float titleIn = decor::easeOutCubic(clock_.progress(0.05f, 0.6f));
+    const Vector2 titleAt{kCenterX, 168.0f - (1.0f - titleIn) * 24.0f};
+    drawSigil(Vector2{kCenterX, 172.0f}, time, titleIn);
+    decor::titleText(res(), FontRole::Title, app::text::kGameTitle, titleAt, decor::alpha(Color{255, 214, 120, 255}, titleIn),
+                     Color{255, 140, 40, 255});
+    decor::divider(Vector2{kCenterX, 214.0f}, 230.0f, decor::alpha(theme::gold, 0.8f * titleIn));
+    decor::shadowText(res(), FontRole::Body, "Leo 10 tầng ngục tối bằng bộ bài của bạn", Vector2{kCenterX, 244.0f},
+                      decor::alpha(Color{214, 206, 190, 255}, titleIn));
 
     newRun_.draw(res());
-    continue_.draw(res());
     settings_.draw(res());
     quit_.draw(res());
+    continue_.draw(res());  // last: its "why disabled" tooltip must sit above the other buttons
 
     if (!controller_.notice().empty()) {
-        draw::wrapped(res(), FontRole::Small, controller_.notice(),
-                      app::Rect{kButtonX - 160.0f, menuSlot(4).y + 6.0f, kButtonWidth + 320.0f, 60.0f}, theme::bad,
-                      true);
+        const float in = clock_.progress(0.75f, 0.4f);
+        const Vector2 size = draw::measure(res(), FontRole::Small, controller_.notice());
+        const app::Rect tag{kCenterX - size.x / 2.0f - 40.0f, 622.0f, size.x + 64.0f, 38.0f};
+        decor::plaque(tag, decor::alpha(Color{24, 14, 18, 230}, in), decor::alpha(theme::bad, 0.7f * in));
+        decor::icon(res(), decor::Icon::Warning, Vector2{tag.x + 24.0f, tag.y + 19.0f}, 9.0f, decor::alpha(theme::bad, in));
+        draw::text(res(), FontRole::Small, controller_.notice(), Vector2{tag.x + 44.0f, tag.y + 19.0f - size.y / 2.0f},
+                   decor::alpha(Color{255, 170, 160, 255}, in));
     }
+    draw::text(res(), FontRole::Small, "Phiên bản 1.0  •  MI4090 — Lập trình Hướng đối tượng", Vector2{20.0f, 690.0f},
+               Color{150, 150, 165, 170});
+    const std::string keys = "F11: toàn màn hình  •  F12: chụp màn hình";
+    draw::text(res(), FontRole::Small, keys,
+               Vector2{app::kScreenWidth - 20.0f - draw::measure(res(), FontRole::Small, keys).x, 690.0f},
+               Color{150, 150, 165, 170});
+    decor::sceneFade(clock_.progress(0.0f, 0.45f));
 }
 
 }  // namespace game::ui

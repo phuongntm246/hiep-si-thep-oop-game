@@ -1,0 +1,26 @@
+# New run -> stage 1; hold a Strike (hand slot 3) over the enemy: targeting arrow + enemy highlight.
+wait 1.6
+click 640 351          # Chơi mới
+wait 1.8
+click 130 392          # map node 1
+wait 3.0
+press 640 620          # grab the middle card
+move 700 520
+wait 0.1
+move 800 380
+wait 0.1
+move 880 290
+wait 0.5
+shot docs/screenshots/05-battle-drag.png
+release 900 260        # drop on the Slime
+wait 1.0
+shot tools/shots/out/battle-after-strike.png
+press 420 620          # grab hand slot 1 (untargeted card): follows the pointer
+move 500 500
+wait 0.1
+move 620 380
+wait 0.3
+shot tools/shots/out/battle-drag-untargeted.png
+release 620 380
+wait 1.0
+shot tools/shots/out/battle-after-defend.png

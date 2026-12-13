@@ -1,8 +1,11 @@
 #pragma once
 
 #include "scenes/UiScene.h"
+#include "widgets/Decor.h"
 
 #include <game/app/RewardController.h>
+
+#include <vector>
 
 namespace game::ui {
 
@@ -19,6 +22,7 @@ public:
 
 private:
     app::Rect choiceRect(std::size_t index) const;
+    float dealt(std::size_t index) const;  // 0..1 deal-in progress of a reward card
     void drawReward() const;
     void drawSummary() const;
 
@@ -27,6 +31,8 @@ private:
     Button confirm_;
     Button menu_;
     app::Vec2 mouse_{};
+    std::vector<float> hover_;  // eased 0..1 hover per reward card
+    decor::AnimClock clock_;
 };
 
 }  // namespace game::ui

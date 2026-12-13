@@ -1,0 +1,38 @@
+# Prepared save (stage 4, two Goblin Trinh Sát): multi-enemy layout, potion targeting arrow, enemy turn, F11.
+wait 1.6
+click 640 423          # Tiếp tục hành trình
+wait 1.8
+click 470 377          # map node 4
+wait 3.0
+shot tools/shots/out/goblins-start.png
+click 100 84           # Bình Lửa: targeted potion
+move 500 200
+wait 0.1
+move 1070 260          # second goblin
+wait 0.4
+shot tools/shots/out/goblins-potion-arrow.png
+click 1070 260
+wait 0.25
+shot tools/shots/out/goblins-potion-hit.png
+wait 1.0
+key 1
+click 730 260
+wait 0.9
+key E
+wait 0.9
+shot tools/shots/out/goblins-enemy-turn-a.png
+wait 0.5
+shot tools/shots/out/goblins-enemy-turn-b.png
+wait 0.5
+shot tools/shots/out/goblins-enemy-turn-c.png
+wait 4.0
+move 1218 664          # discard pile tooltip
+wait 0.4
+shot tools/shots/out/goblins-discard-tooltip.png
+key F11
+wait 1.5
+move 640 620
+wait 0.5
+shot tools/shots/out/goblins-fullscreen.png
+key F11
+wait 1.0

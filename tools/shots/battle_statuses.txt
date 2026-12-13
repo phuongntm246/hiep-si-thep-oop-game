@@ -1,0 +1,32 @@
+# Prepared save (stage 8, Pháp Sư Độc Dược): play cards for Block/Vulnerable, let the mage debuff the hero.
+wait 1.6
+click 640 423          # Tiếp tục hành trình
+wait 1.8
+click 923 248          # map node 8
+wait 3.0
+key 1
+click 900 260
+wait 0.9
+key 1
+click 900 260
+wait 0.9
+key 1
+click 900 260
+wait 0.9
+key E
+wait 6.0
+key 1
+click 900 260
+wait 0.9
+key 1
+click 900 260
+wait 0.9
+key 1
+click 900 260
+wait 3.0               # let the "not enough energy" toast fade
+move 228 440           # hero status badges
+wait 0.5
+shot docs/screenshots/07-battle-statuses-block.png
+move 900 110
+wait 0.5
+shot tools/shots/out/statuses-intent.png

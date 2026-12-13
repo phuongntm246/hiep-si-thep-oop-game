@@ -1,13 +1,21 @@
 #include "RaylibInput.h"
 
+#include "Viewport.h"
+
 #include <raylib.h>
 
+#include <algorithm>
+
 namespace game::ui {
+
+namespace {
+constexpr float kMaxFrameSeconds = 0.1f;  // a dragged/blocked window must not fast-forward animations
+}
 
 app::InputSnapshot RaylibInput::poll() {
     app::InputSnapshot in;
     const Vector2 mouse = GetMousePosition();
-    in.mouse = app::Vec2{mouse.x, mouse.y};
+    in.mouse = Viewport::fit(GetScreenWidth(), GetScreenHeight()).toVirtual(mouse.x, mouse.y);
     in.leftPressed = IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
     in.leftReleased = IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
     in.leftDown = IsMouseButtonDown(MOUSE_BUTTON_LEFT);
@@ -22,6 +30,17 @@ app::InputSnapshot RaylibInput::poll() {
         }
     }
     return in;
+}
+
+float RaylibInput::frameSeconds() const { return std::min(GetFrameTime(), kMaxFrameSeconds); }
+
+bool RaylibInput::takeFullscreenToggle() { return IsKeyPressed(KEY_F11); }
+
+std::optional<std::filesystem::path> RaylibInput::takeScreenshotRequest() {
+    if (IsKeyPressed(KEY_F12)) {
+        return std::filesystem::path{};
+    }
+    return std::nullopt;
 }
 
 }  // namespace game::ui

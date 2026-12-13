@@ -1,0 +1,6 @@
+# Main menu with a valid save.json: Continue is enabled.
+wait 2.0
+move 640 423
+wait 0.4
+shot docs/screenshots/02-main-menu-continue.png
+quit

@@ -1,0 +1,6 @@
+# Main menu without a save: "Tiếp tục hành trình" is disabled and explains why (UC01).
+wait 2.0
+move 640 351
+wait 0.4
+shot docs/screenshots/01-main-menu.png
+quit

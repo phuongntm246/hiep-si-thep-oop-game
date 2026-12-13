@@ -2,6 +2,7 @@
 
 #include "Draw.h"
 #include "widgets/CardWidget.h"
+#include "widgets/Decor.h"
 
 #include <algorithm>
 #include <string>
@@ -11,10 +12,11 @@ namespace game::ui {
 
 namespace {
 
-constexpr float kCellWidth = 120.0f;
-constexpr float kCellHeight = 170.0f;
-constexpr float kGap = 14.0f;
+constexpr float kCellWidth = 132.0f;
+constexpr float kCellHeight = 186.0f;
+constexpr float kGap = 16.0f;
 constexpr float kPagerHeight = 44.0f;
+constexpr float kZoom = 1.3f;
 
 }  // namespace
 
@@ -31,12 +33,14 @@ void CardGrid::setCards(std::vector<const core::Card*> cards) {
     clicked_.reset();
 }
 
+std::size_t CardGrid::columns() const noexcept {
+    return static_cast<std::size_t>(std::max(1.0f, (bounds().width + kGap) / (kCellWidth + kGap)));
+}
+
 std::size_t CardGrid::perPage() const noexcept {
-    const app::Rect& r = bounds();
-    const auto columns = static_cast<std::size_t>(std::max(1.0f, (r.width + kGap) / (kCellWidth + kGap)));
-    const auto rows =
-        static_cast<std::size_t>(std::max(1.0f, (r.height - kPagerHeight - 10.0f + kGap) / (kCellHeight + kGap)));
-    return columns * rows;
+    const auto rows = static_cast<std::size_t>(
+        std::max(1.0f, (bounds().height - kPagerHeight - 10.0f + kGap) / (kCellHeight + kGap)));
+    return columns() * rows;
 }
 
 std::size_t CardGrid::pageCount() const noexcept {
@@ -45,11 +49,11 @@ std::size_t CardGrid::pageCount() const noexcept {
 
 app::Rect CardGrid::cellRect(std::size_t slotOnPage) const noexcept {
     const app::Rect& r = bounds();
-    const auto columns = static_cast<std::size_t>(std::max(1.0f, (r.width + kGap) / (kCellWidth + kGap)));
-    const float used = static_cast<float>(columns) * (kCellWidth + kGap) - kGap;
+    const std::size_t cols = columns();
+    const float used = static_cast<float>(cols) * (kCellWidth + kGap) - kGap;
     const float left = r.x + (r.width - used) / 2.0f;
-    const std::size_t col = slotOnPage % columns;
-    const std::size_t row = slotOnPage / columns;
+    const std::size_t col = slotOnPage % cols;
+    const std::size_t row = slotOnPage / cols;
     return app::Rect{left + static_cast<float>(col) * (kCellWidth + kGap),
                      r.y + static_cast<float>(row) * (kCellHeight + kGap), kCellWidth, kCellHeight};
 }
@@ -65,19 +69,27 @@ bool CardGrid::handle(const app::InputSnapshot& input) {
     }
     previous_.setEnabled(page_ > 0);
     next_.setEnabled(page_ + 1 < pageCount());
-    if (previous_.handle(input)) {
+    // Raw wheel read: paging is pure view state, so it does not need to travel through InputSnapshot.
+    const float wheel = bounds().contains(input.mouse) ? GetMouseWheelMove() : 0.0f;
+    if (previous_.handle(input) || (wheel > 0.0f && page_ > 0)) {
         --page_;
         return true;
     }
-    if (next_.handle(input)) {
+    if (next_.handle(input) || (wheel < 0.0f && page_ + 1 < pageCount())) {
         ++page_;
         return true;
     }
-    if (enabled() && input.leftPressed && hovered_) {
+    if (enabled() && selectable_ && input.leftPressed && hovered_) {
         clicked_ = hovered_;
         return true;
     }
     return false;
+}
+
+void CardGrid::update(float dtSeconds) {
+    zoom_ += ((hovered_ ? 1.0f : 0.0f) - zoom_) * std::min(1.0f, dtSeconds * 14.0f);
+    previous_.update(dtSeconds);
+    next_.update(dtSeconds);
 }
 
 std::optional<std::size_t> CardGrid::takeClicked() noexcept { return std::exchange(clicked_, std::nullopt); }
@@ -91,8 +103,11 @@ void CardGrid::draw(const ResourceCache& res) const {
     const std::size_t first = page_ * perPage();
     const std::size_t last = std::min(cards_.size(), first + perPage());
     for (std::size_t i = first; i < last; ++i) {
+        if (hovered_ == i && hoverZoom_) {
+            continue;  // drawn enlarged after the others
+        }
         CardWidget card(*cards_[i], cellRect(i - first));
-        card.setHighlighted(hovered_ == i && enabled());
+        card.setHighlighted(hovered_ == i && enabled() && selectable_);
         card.draw(res);
     }
     if (pageCount() > 1) {
@@ -102,6 +117,16 @@ void CardGrid::draw(const ResourceCache& res) const {
         draw::textCentered(res, FontRole::Body,
                            "Trang " + std::to_string(page_ + 1) + "/" + std::to_string(pageCount()),
                            Vector2{r.x + r.width / 2.0f, r.y + r.height - kPagerHeight / 2.0f}, theme::textDim);
+    }
+    if (hovered_ && hoverZoom_ && *hovered_ >= first && *hovered_ < last) {
+        app::Rect cell = decor::scaled(cellRect(*hovered_ - first), 1.0f + (kZoom - 1.0f) * zoom_);
+        cell.x = std::clamp(cell.x, 6.0f, app::kScreenWidth - cell.width - 6.0f);
+        cell.y = std::clamp(cell.y, 6.0f, app::kScreenHeight - cell.height - 6.0f);
+        decor::glow(Vector2{cell.x + cell.width / 2.0f, cell.y + cell.height / 2.0f}, cell.width,
+                    decor::alpha(theme::gold, 0.22f * zoom_));
+        CardWidget card(*cards_[*hovered_], cell);
+        card.setHighlighted(enabled() && selectable_);
+        card.draw(res);
     }
 }
 

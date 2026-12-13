@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "seed": 7,
+  "currentStage": 6,
+  "player": {"currentHp": 66, "maxHp": 80, "gold": 171},
+  "masterDeck": [
+    {"id": "battle_trance", "upgraded": false}, {"id": "battle_trance", "upgraded": false},
+    {"id": "battle_trance", "upgraded": true}, {"id": "seeing_red", "upgraded": false},
+    {"id": "strike", "upgraded": false}, {"id": "strike", "upgraded": true},
+    {"id": "defend", "upgraded": false}, {"id": "defend", "upgraded": false},
+    {"id": "twin_strike", "upgraded": false}, {"id": "pommel_strike", "upgraded": true},
+    {"id": "quick_jab", "upgraded": false}, {"id": "iron_skin", "upgraded": false},
+    {"id": "reaper", "upgraded": false}, {"id": "bash", "upgraded": false}
+  ],
+  "relics": ["iron_anchor", "lantern"],
+  "potions": ["strength_potion"],
+  "stats": {"enemiesKilled": 4, "elitesKilled": 0, "bossDefeated": false}
+}

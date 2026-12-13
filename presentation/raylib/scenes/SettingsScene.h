@@ -1,11 +1,11 @@
 #pragma once
 
 #include "scenes/UiScene.h"
+#include "widgets/Decor.h"
+#include "widgets/SegmentedControl.h"
 #include "widgets/Slider.h"
 
 #include <game/app/SettingsController.h>
-
-#include <vector>
 
 namespace game::ui {
 
@@ -24,10 +24,11 @@ private:
     AudioDevice& audio_;  // association: live volume preview
     app::SettingsController controller_;
     Slider volume_;
-    std::vector<Button> speeds_;
+    SegmentedControl speed_;  // one segment per allowed speed, same order as the controller's list
     Button save_;
     Button back_;
     bool saved_ = false;
+    decor::AnimClock clock_;
 };
 
 }  // namespace game::ui

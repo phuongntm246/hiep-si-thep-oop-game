@@ -1,14 +1,20 @@
 #pragma once
 
 #include "scenes/UiScene.h"
+#include "widgets/ChoiceCard.h"
+#include "widgets/Decor.h"
 
 #include <game/app/EventController.h>
 
 #include <vector>
 
+namespace game::core {
+class IContentCatalog;
+}
+
 namespace game::ui {
 
-// UC08 treasure event view: one button per option (relic / gold), then "Tiếp tục".
+// UC08 treasure event view: one large choice card per option (relic / gold), then "Tiếp tục".
 class EventScene final : public UiScene {
 public:
     EventScene(app::SceneNavigator& nav, const SceneContext& ctx);
@@ -19,11 +25,13 @@ public:
 
 private:
     const app::ActiveRun& run_;  // read-only: status bar
+    const core::IContentCatalog& catalog_;
     app::EventController controller_;
-    std::vector<Button> options_;
-    std::vector<std::string> descriptions_;
+    std::vector<ChoiceCard> options_;
     Button continue_;
-    float time_ = 0.0f;
+    app::Vec2 mouse_{};
+    float openedAt_ = -1.0f;  // clock time of the choice (lid animation)
+    decor::AnimClock clock_;
 };
 
 }  // namespace game::ui

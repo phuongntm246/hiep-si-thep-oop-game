@@ -5,6 +5,7 @@
 
 #include <game/app/UiText.h>
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -12,66 +13,63 @@ namespace game::ui {
 
 namespace {
 
-constexpr float kNodeRadius = 36.0f;
+constexpr float kPi = 3.14159265f;
+constexpr app::Rect kBoard{24.0f, 70.0f, 1232.0f, 548.0f};
+constexpr float kShakeSeconds = 0.45f;
+
+float radiusOf(core::NodeType type) { return type == core::NodeType::Boss ? 44.0f : 34.0f; }
 
 Color nodeColor(core::NodeType type) {
     switch (type) {
         case core::NodeType::NormalCombat:
-            return Color{150, 70, 60, 255};
+            return Color{158, 72, 58, 255};
         case core::NodeType::EliteCombat:
-            return Color{170, 40, 90, 255};
+            return Color{150, 44, 110, 255};
         case core::NodeType::Boss:
-            return Color{120, 20, 30, 255};
+            return Color{150, 24, 34, 255};
         case core::NodeType::RestSite:
-            return Color{200, 120, 40, 255};
+            return Color{206, 122, 40, 255};
         case core::NodeType::Shop:
-            return Color{60, 130, 90, 255};
+            return Color{52, 138, 110, 255};
         case core::NodeType::EventTreasure:
-            return Color{70, 100, 170, 255};
+            return Color{64, 104, 184, 255};
     }
     return theme::button;
 }
 
-// Small vector icon per node kind (no emoji glyphs in the font).
-void drawNodeIcon(core::NodeType type, Vector2 c, Color ink) {
+decor::Icon nodeIcon(core::NodeType type) {
     switch (type) {
         case core::NodeType::NormalCombat:
+            return decor::Icon::Swords;
         case core::NodeType::EliteCombat:
-            DrawLineEx(Vector2{c.x - 14, c.y + 14}, Vector2{c.x + 14, c.y - 14}, 4.0f, ink);
-            DrawLineEx(Vector2{c.x - 14, c.y - 14}, Vector2{c.x + 14, c.y + 14}, 4.0f, ink);
-            DrawLineEx(Vector2{c.x - 16, c.y + 6}, Vector2{c.x - 6, c.y + 16}, 3.0f, ink);
-            DrawLineEx(Vector2{c.x + 16, c.y + 6}, Vector2{c.x + 6, c.y + 16}, 3.0f, ink);
-            if (type == core::NodeType::EliteCombat) {
-                DrawTriangle(Vector2{c.x - 20, c.y - 22}, Vector2{c.x - 12, c.y - 14}, Vector2{c.x - 8, c.y - 24}, ink);
-                DrawTriangle(Vector2{c.x + 20, c.y - 22}, Vector2{c.x + 8, c.y - 24}, Vector2{c.x + 12, c.y - 14}, ink);
-            }
-            return;
+            return decor::Icon::Skull;
         case core::NodeType::Boss:
-            DrawRectangleV(Vector2{c.x - 16, c.y + 2}, Vector2{32, 10}, ink);
-            DrawTriangle(Vector2{c.x - 16, c.y + 2}, Vector2{c.x - 8, c.y + 2}, Vector2{c.x - 16, c.y - 14}, ink);
-            DrawTriangle(Vector2{c.x - 6, c.y + 2}, Vector2{c.x + 6, c.y + 2}, Vector2{c.x, c.y - 18}, ink);
-            DrawTriangle(Vector2{c.x + 8, c.y + 2}, Vector2{c.x + 16, c.y + 2}, Vector2{c.x + 16, c.y - 14}, ink);
-            return;
+            return decor::Icon::Crown;
         case core::NodeType::RestSite:
-            DrawTriangle(Vector2{c.x - 12, c.y + 10}, Vector2{c.x + 12, c.y + 10}, Vector2{c.x, c.y - 18}, ink);
-            DrawLineEx(Vector2{c.x - 16, c.y + 16}, Vector2{c.x + 16, c.y + 10}, 4.0f, Color{110, 70, 40, 255});
-            DrawLineEx(Vector2{c.x - 16, c.y + 10}, Vector2{c.x + 16, c.y + 16}, 4.0f, Color{110, 70, 40, 255});
-            return;
+            return decor::Icon::Flame;
         case core::NodeType::Shop:
-            DrawCircleV(Vector2{c.x, c.y + 4}, 14.0f, ink);
-            DrawRectangleV(Vector2{c.x - 6, c.y - 16}, Vector2{12, 8}, ink);
-            return;
+            return decor::Icon::Bag;
         case core::NodeType::EventTreasure:
-            DrawRectangleV(Vector2{c.x - 16, c.y - 8}, Vector2{32, 20}, ink);
-            DrawRectangleV(Vector2{c.x - 16, c.y - 14}, Vector2{32, 6}, ink);
-            DrawRectangleV(Vector2{c.x - 3, c.y - 6}, Vector2{6, 8}, Color{40, 40, 60, 255});
-            return;
+            return decor::Icon::Chest;
     }
+    return decor::Icon::Swords;
 }
 
-void drawCheck(Vector2 c) {
-    DrawLineEx(Vector2{c.x + 14, c.y - 30}, Vector2{c.x + 22, c.y - 22}, 5.0f, theme::good);
-    DrawLineEx(Vector2{c.x + 22, c.y - 22}, Vector2{c.x + 38, c.y - 42}, 5.0f, theme::good);
+const char* stateLine(core::NodeState state) {
+    switch (state) {
+        case core::NodeState::Completed:
+            return "Đã hoàn thành";
+        case core::NodeState::Available:
+            return "Đang mở — nhấp để vào";
+        case core::NodeState::Locked:
+            return "Chưa mở khóa";
+    }
+    return "";
+}
+
+float noise(int n) {
+    const float s = std::sin(static_cast<float>(n) * 91.7f + 47.3f) * 43758.547f;
+    return s - std::floor(s);
 }
 
 }  // namespace
@@ -79,13 +77,15 @@ void drawCheck(Vector2 c) {
 MapScene::MapScene(app::SceneNavigator& nav, const SceneContext& ctx)
     : UiScene(nav, ctx.res),
       controller_(ctx.run, nav),
-      deck_(app::text::kViewDeck, app::Rect{app::kScreenWidth - 420.0f, 640.0f, 190.0f, 52.0f}),
-      pause_(app::text::kPause, app::Rect{app::kScreenWidth - 214.0f, 640.0f, 190.0f, 52.0f}) {}
+      catalog_(ctx.services.game.content()),
+      deck_(app::text::kViewDeck, app::Rect{app::kScreenWidth - 428.0f, 642.0f, 196.0f, 52.0f}),
+      pause_(app::text::kPause, app::Rect{app::kScreenWidth - 220.0f, 642.0f, 196.0f, 52.0f}),
+      clock_(&ctx.services.settings) {}
 
 void MapScene::refresh() {
     nodes_ = controller_.nodes();
     if (const auto failure = controller_.takeSaveFailure()) {
-        toast_.show(*failure, theme::bad);
+        toast_.show(*failure, theme::bad, 3.0f);
     }
 }
 
@@ -93,25 +93,35 @@ void MapScene::onEnter() { refresh(); }
 
 void MapScene::onResume() { refresh(); }
 
-Vector2 MapScene::nodeCenter(std::size_t index, std::size_t count) {
-    const float span = app::kScreenWidth - 200.0f;
-    const float step = count > 1 ? span / static_cast<float>(count - 1) : 0.0f;
-    const float x = 100.0f + step * static_cast<float>(index);
-    const float y = 360.0f + (index % 2 == 0 ? 70.0f : -70.0f);
-    return Vector2{x, y};
+Vector2 MapScene::pathPoint(float position) const {
+    const float last = nodes_.size() > 1 ? static_cast<float>(nodes_.size() - 1) : 1.0f;
+    const float u = position / last;
+    return Vector2{130.0f + 1020.0f * u,
+                   392.0f + 150.0f * std::sin(u * 3.0f * kPi + kPi) * (1.0f - 0.2f * u) - 44.0f * u};
 }
+
+Vector2 MapScene::nodeCenter(std::size_t index) const { return pathPoint(static_cast<float>(index)); }
 
 std::optional<std::size_t> MapScene::nodeAt(app::Vec2 point) const {
     for (std::size_t i = 0; i < nodes_.size(); ++i) {
-        const Vector2 c = nodeCenter(i, nodes_.size());
-        if (CheckCollisionPointCircle(Vector2{point.x, point.y}, c, kNodeRadius)) {
+        if (CheckCollisionPointCircle(draw::rl(point), nodeCenter(i), radiusOf(nodes_[i].type) + 4.0f)) {
             return i;
         }
     }
     return std::nullopt;
 }
 
+float MapScene::reached() const {
+    for (std::size_t i = 0; i < nodes_.size(); ++i) {
+        if (nodes_[i].state != core::NodeState::Completed) {
+            return static_cast<float>(i);
+        }
+    }
+    return nodes_.empty() ? 0.0f : static_cast<float>(nodes_.size() - 1);
+}
+
 void MapScene::handleInput(const app::InputSnapshot& input) {
+    mouse_ = input.mouse;
     hovered_ = nodeAt(input.mouse);
     if (input.escPressed) {
         controller_.openPause();
@@ -131,62 +141,165 @@ void MapScene::handleInput(const app::InputSnapshot& input) {
             res().play(Sfx::Click);
         } else {
             res().play(Sfx::Error);
-            toast_.show(app::text::of(result), theme::bad);
+            rejected_ = hovered_;
+            rejectTime_ = kShakeSeconds;
+            toast_.show(app::text::of(result), theme::bad, 2.0f, true);
         }
     }
 }
 
 void MapScene::update(float dtSeconds) {
-    time_ += dtSeconds;
+    clock_.tick(dtSeconds);
     toast_.update(dtSeconds);
+    rejectTime_ = std::max(0.0f, rejectTime_ - clock_.step());
+    deck_.update(clock_.step());
+    pause_.update(clock_.step());
+}
+
+void MapScene::drawBoard() const {
+    decor::framedPanel(kBoard, Color{150, 126, 80, 255});
+    // Faint terrain marks so the board reads as a map, not an empty panel.
+    for (int i = 0; i < 46; ++i) {
+        const float x = kBoard.x + 40.0f + noise(i * 3) * (kBoard.width - 80.0f);
+        const float y = kBoard.y + 70.0f + noise(i * 7 + 1) * (kBoard.height - 110.0f);
+        const float s = 7.0f + 9.0f * noise(i * 5 + 2);
+        const Color ink{120, 130, 170, static_cast<unsigned char>(18 + static_cast<int>(22.0f * noise(i)))};
+        if (i % 3 == 0) {
+            DrawTriangle(Vector2{x, y - s}, Vector2{x - s, y + s * 0.6f}, Vector2{x + s, y + s * 0.6f}, ink);
+            DrawTriangle(Vector2{x + s * 0.9f, y - s * 0.4f}, Vector2{x + s * 0.2f, y + s * 0.6f},
+                         Vector2{x + s * 1.6f, y + s * 0.6f}, ink);
+        } else if (i % 3 == 1) {
+            DrawCircleV(Vector2{x, y}, s * 0.5f, ink);
+            DrawRectangleV(Vector2{x - 1.0f, y}, Vector2{2.0f, s}, ink);
+        } else {
+            DrawLineEx(Vector2{x - s, y}, Vector2{x - s * 0.3f, y - 3.0f}, 2.0f, ink);
+            DrawLineEx(Vector2{x - s * 0.3f, y - 3.0f}, Vector2{x + s * 0.4f, y}, 2.0f, ink);
+            DrawLineEx(Vector2{x + s * 0.4f, y}, Vector2{x + s, y - 3.0f}, 2.0f, ink);
+        }
+    }
+    decor::shadowText(res(), FontRole::Heading, app::text::kMap, Vector2{app::kScreenWidth / 2.0f, 104.0f}, theme::gold);
+    decor::divider(Vector2{app::kScreenWidth / 2.0f, 126.0f}, 170.0f, decor::alpha(theme::gold, 0.7f));
+}
+
+void MapScene::drawPath() const {
+    if (nodes_.size() < 2) {
+        return;
+    }
+    const float end = static_cast<float>(nodes_.size() - 1);
+    // The lit part of the road grows from the previous node to the open one as the map appears.
+    const float goal = reached();
+    const float lit = std::max(0.0f, goal - 1.0f + decor::easeOutCubic(clock_.progress(0.25f, 0.9f)));
+    constexpr float kStep = 0.04f;
+    int segment = 0;
+    for (float s = 0.0f; s < end - 0.001f; s += kStep, ++segment) {
+        const Vector2 a = pathPoint(s);
+        const Vector2 b = pathPoint(std::min(end, s + kStep));
+        if (s + kStep <= std::min(lit, goal) + 0.001f) {
+            DrawLineEx(a, b, 10.0f, Color{60, 40, 14, 200});
+            DrawLineEx(a, b, 5.0f, Color{240, 196, 80, 255});
+        } else if (segment % 3 != 2) {
+            DrawLineEx(a, b, 4.0f, Color{96, 100, 132, 190});
+        }
+    }
+}
+
+void MapScene::drawNode(std::size_t index) const {
+    const auto& node = nodes_[index];
+    Vector2 c = nodeCenter(index);
+    const float radius = radiusOf(node.type);
+    const bool locked = node.state == core::NodeState::Locked;
+    const bool current = node.state == core::NodeState::Available;
+    const bool done = node.state == core::NodeState::Completed;
+    const bool hover = hovered_ == index;
+    const float time = clock_.time();
+    const float appear = decor::easeOutBack(clock_.progress(0.05f + 0.04f * static_cast<float>(index), 0.35f));
+    if (rejected_ == index && rejectTime_ > 0.0f) {
+        c.x += 7.0f * std::sin(rejectTime_ * 60.0f) * (rejectTime_ / kShakeSeconds);
+    }
+    const float r = radius * (0.6f + 0.4f * appear) * (hover && !locked ? 1.06f : 1.0f);
+
+    if (current) {
+        // Beacon: light column, expanding rings and a bobbing marker.
+        const float pulse = 0.5f + 0.5f * std::sin(time * 3.2f);
+        DrawRectangleGradientV(static_cast<int>(c.x - 16.0f), static_cast<int>(c.y - 190.0f), 32, 190,
+                               Color{255, 210, 110, 0}, Color{255, 210, 110, 70});
+        decor::glow(c, r + 50.0f + 8.0f * pulse, Color{255, 200, 90, 90});
+        for (int ring = 0; ring < 2; ++ring) {
+            const float phase = std::fmod(time * 0.7f + 0.5f * static_cast<float>(ring), 1.0f);
+            DrawRing(c, r + 6.0f + 30.0f * phase, r + 9.0f + 30.0f * phase, 0.0f, 360.0f, 48,
+                     decor::alpha(theme::gold, 0.7f * (1.0f - phase)));
+        }
+        const float bob = c.y - r - 26.0f - 6.0f * pulse;
+        DrawTriangle(Vector2{c.x - 11.0f, bob - 14.0f}, Vector2{c.x, bob}, Vector2{c.x + 11.0f, bob - 14.0f}, theme::gold);
+    }
+
+    const Color base = nodeColor(node.type);
+    const Color fill = locked ? Color{52, 54, 68, 255} : (done ? decor::mix(base, Color{40, 42, 54, 255}, 0.55f) : base);
+    DrawCircleV(Vector2{c.x + 2.0f, c.y + 6.0f}, r + 5.0f, Color{0, 0, 0, 120});
+    DrawCircleV(c, r + 5.0f, Color{20, 20, 30, 255});
+    DrawCircleV(c, r, fill);
+    DrawCircleGradient(Vector2{c.x - r * 0.3f, c.y - r * 0.35f}, r * 0.9f, Color{255, 255, 255, static_cast<unsigned char>(locked ? 14 : 46)},
+                       Color{255, 255, 255, 0});
+    const Color rim = current ? theme::gold : (hover ? theme::text : (locked ? Color{84, 86, 104, 255} : Color{196, 170, 110, 255}));
+    DrawRing(c, r + 1.0f, r + 5.0f, 0.0f, 360.0f, 48, rim);
+    decor::icon(res(), nodeIcon(node.type), c, r * 0.52f, locked ? Color{120, 122, 138, 255} : Color{250, 240, 216, 255});
+
+    const Vector2 badge{c.x + r * 0.74f, c.y + r * 0.74f};
+    if (done) {
+        DrawCircleV(c, r, Color{0, 0, 0, 70});
+        DrawCircleV(badge, 13.0f, Color{16, 40, 24, 255});
+        DrawRing(badge, 11.5f, 13.0f, 0.0f, 360.0f, 24, theme::good);
+        decor::icon(res(), decor::Icon::Check, badge, 7.0f, theme::good);
+    } else if (locked) {
+        DrawCircleV(badge, 12.0f, Color{16, 16, 24, 255});
+        decor::icon(res(), decor::Icon::Lock, Vector2{badge.x, badge.y + 1.0f}, 6.5f, Color{140, 142, 160, 255});
+    }
+
+    const Color labelColor = current ? theme::gold : (locked ? theme::textDim : theme::text);
+    decor::shadowText(res(), FontRole::Small, std::to_string(node.stageIndex) + ". " + node.typeLabel,
+                      Vector2{c.x, c.y + radius + 22.0f}, labelColor);
+}
+
+void MapScene::drawDestination() const {
+    const app::Rect box{24.0f, 632.0f, 780.0f, 70.0f};
+    decor::framedPanel(box, Color{120, 110, 90, 255});
+    const auto next = std::find_if(nodes_.begin(), nodes_.end(),
+                                   [](const auto& node) { return node.state == core::NodeState::Available; });
+    if (next == nodes_.end()) {
+        draw::text(res(), FontRole::Body, "Hành trình đã kết thúc", Vector2{box.x + 24.0f, box.y + 22.0f}, theme::textDim);
+        return;
+    }
+    const Vector2 medal{box.x + 44.0f, box.y + 35.0f};
+    DrawCircleV(medal, 24.0f, nodeColor(next->type));
+    DrawRing(medal, 22.0f, 25.0f, 0.0f, 360.0f, 32, theme::gold);
+    decor::icon(res(), nodeIcon(next->type), medal, 13.0f, Color{250, 240, 216, 255});
+    draw::text(res(), FontRole::Small, "Điểm đến tiếp theo — Tầng " + std::to_string(next->stageIndex) + ": " + next->typeLabel,
+               Vector2{box.x + 82.0f, box.y + 12.0f}, theme::textDim);
+    draw::text(res(), FontRole::Body, next->title, Vector2{box.x + 82.0f, box.y + 34.0f}, theme::text);
+    const std::string hint = "Nhấp vào nút đang phát sáng";
+    draw::text(res(), FontRole::Small, hint,
+               Vector2{box.x + box.width - 22.0f - draw::measure(res(), FontRole::Small, hint).x, box.y + 26.0f},
+               decor::alpha(theme::gold, 0.6f + 0.4f * std::sin(clock_.time() * 3.0f)));
 }
 
 void MapScene::draw() const {
-    draw::backgroundGradient();
-    drawRunStatusBar(res(), controller_.session());
-    draw::textCentered(res(), FontRole::Heading, app::text::kMap, Vector2{app::kScreenWidth / 2.0f, 96.0f},
-                       theme::gold);
-
-    const std::size_t count = nodes_.size();
-    for (std::size_t i = 0; i + 1 < count; ++i) {
-        const bool done = nodes_[i].state == core::NodeState::Completed;
-        DrawLineEx(nodeCenter(i, count), nodeCenter(i + 1, count), done ? 6.0f : 4.0f,
-                   done ? Fade(theme::good, 0.7f) : Color{80, 80, 100, 255});
+    decor::backdrop(decor::Mood::Map, clock_.time());
+    drawBoard();
+    drawPath();
+    for (std::size_t i = 0; i < nodes_.size(); ++i) {
+        drawNode(i);
     }
-
-    for (std::size_t i = 0; i < count; ++i) {
-        const auto& node = nodes_[i];
-        const Vector2 c = nodeCenter(i, count);
-        const bool locked = node.state == core::NodeState::Locked;
-        const bool current = node.state == core::NodeState::Available;
-        if (current) {
-            const float pulse = 0.5f + 0.5f * std::sin(time_ * 4.0f);
-            DrawCircleV(c, kNodeRadius + 10.0f + 4.0f * pulse, Fade(theme::gold, 0.25f + 0.25f * pulse));
-        }
-        const Color fill = locked ? Color{60, 60, 72, 255} : nodeColor(node.type);
-        DrawCircleV(c, kNodeRadius, fill);
-        DrawRing(c, kNodeRadius - 3.0f, kNodeRadius, 0.0f, 360.0f, 48,
-                 current ? theme::gold : (hovered_ == i ? theme::text : Color{0, 0, 0, 160}));
-        drawNodeIcon(node.type, c, locked ? Color{120, 120, 130, 255} : theme::text);
-        if (node.state == core::NodeState::Completed) {
-            DrawCircleV(c, kNodeRadius, Color{0, 0, 0, 90});
-            drawCheck(c);
-        }
-        const bool below = i % 2 == 0;
-        const float labelY = below ? c.y + kNodeRadius + 8.0f : c.y - kNodeRadius - 58.0f;
-        const Color labelColor = locked ? theme::textDim : theme::text;
-        draw::textCentered(res(), FontRole::Small, std::to_string(node.stageIndex) + ". " + node.typeLabel,
-                           Vector2{c.x, labelY + 10.0f}, current ? theme::gold : labelColor);
-        draw::wrapped(res(), FontRole::Small, node.title, app::Rect{c.x - 62.0f, labelY + 24.0f, 124.0f, 40.0f},
-                      labelColor, true);
-    }
-
-    // Legend + help.
-    draw::text(res(), FontRole::Small, "Vàng nhấp nháy: tầng hiện tại  •  Dấu tích: đã hoàn thành  •  Xám: chưa mở",
-               Vector2{24.0f, 656.0f}, theme::textDim);
+    drawDestination();
     deck_.draw(res());
     pause_.draw(res());
-    toast_.draw(res(), 600.0f);
+    drawRunStatusBar(res(), controller_.session(), catalog_, mouse_);
+    if (hovered_) {
+        const auto& node = nodes_[*hovered_];
+        draw::tooltip(res(), "Tầng " + std::to_string(node.stageIndex) + " — " + node.typeLabel,
+                       node.title + "\n" + stateLine(node.state), mouse_);
+    }
+    toast_.draw(res(), 590.0f);
+    decor::sceneFade(clock_.progress(0.0f, 0.3f));
 }
 
 }  // namespace game::ui

@@ -3,6 +3,7 @@
 #include "ResourceCache.h"
 #include "scenes/UiScene.h"
 #include "widgets/Button.h"
+#include "widgets/Decor.h"
 
 #include <game/app/ISceneFactory.h>
 
@@ -23,6 +24,7 @@ public:
 private:
     std::string details_;
     Button quit_;
+    decor::AnimClock clock_;  // no settings exist when the data failed to load: plain speed
 };
 
 // Scene factory used when the data failed to load: every request yields the error screen.

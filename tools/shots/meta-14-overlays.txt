@@ -1,0 +1,26 @@
+# Pause overlay, settings and deck view opened from the map.
+wait 1.6
+click 640 423
+wait 2.0
+key ESC
+wait 0.8
+move 640 255
+wait 0.3
+shot docs/screenshots/14-pause.png
+click 640 391
+wait 0.7
+click 800 415
+wait 0.3
+click 640 415
+wait 0.2
+move 560 277
+wait 0.4
+shot docs/screenshots/15-settings.png
+key ESC
+wait 0.5
+click 640 323
+wait 0.7
+move 418 245
+wait 0.5
+shot docs/screenshots/16-deck-view.png
+quit

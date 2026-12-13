@@ -1,8 +1,6 @@
 #include "scenes/BattleHUDRenderer.h"
 
 #include "Draw.h"
-#include "widgets/Button.h"
-#include "widgets/CardWidget.h"
 
 #include <game/app/UiText.h>
 #include <game/core/Card.h>
@@ -13,220 +11,122 @@
 #include <game/core/Player.h>
 #include <game/core/Potion.h>
 #include <game/core/Relic.h>
+#include <game/core/run/IContentCatalog.h>
+#include <game/core/run/RunSession.h>
+
+#include <rlgl.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <map>
 #include <string>
+#include <tuple>
 
 namespace game::ui {
 
 namespace {
 
 using Kind = app::VisualEventQueue::Kind;
+using Mode = app::BattleInputController::Mode;
 
-Color statusColor(core::StatusType type) {
+constexpr float kTopBarHeight = 46.0f;
+constexpr float kRelicRadius = 15.0f;
+constexpr float kStageLabelX = 214.0f;
+constexpr float kBigHitShare = 0.12f;  // a hit this large (share of max HP) shakes the screen (view tuning)
+
+BattleBackdrop::Mood moodFor(core::NodeType type) {
     switch (type) {
-        case core::StatusType::Strength:
-            return Color{220, 120, 60, 255};
-        case core::StatusType::Weak:
-            return Color{140, 160, 90, 255};
-        case core::StatusType::Vulnerable:
-            return Color{200, 80, 160, 255};
+        case core::NodeType::EliteCombat:
+            return BattleBackdrop::Mood::Elite;
+        case core::NodeType::Boss:
+            return BattleBackdrop::Mood::Boss;
+        case core::NodeType::NormalCombat:
+        case core::NodeType::EventTreasure:
+        case core::NodeType::RestSite:
+        case core::NodeType::Shop:
+            break;
     }
-    return theme::accent;
+    return BattleBackdrop::Mood::Normal;
 }
 
-Color enemyColor(const std::string& id) {
-    unsigned hash = 2166136261u;
-    for (const char c : id) {
-        hash = (hash ^ static_cast<unsigned char>(c)) * 16777619u;
+EnemyView::Tier tierFor(core::NodeType type) {
+    switch (moodFor(type)) {
+        case BattleBackdrop::Mood::Elite:
+            return EnemyView::Tier::Elite;
+        case BattleBackdrop::Mood::Boss:
+            return EnemyView::Tier::Boss;
+        case BattleBackdrop::Mood::Normal:
+            break;
     }
-    return Color{static_cast<unsigned char>(90 + hash % 120), static_cast<unsigned char>(60 + (hash >> 8) % 110),
-                 static_cast<unsigned char>(70 + (hash >> 16) % 120), 255};
+    return EnemyView::Tier::Normal;
 }
 
-void drawShield(Vector2 c, float s, Color color) {
-    DrawRectangleRounded(Rectangle{c.x - s, c.y - s, 2 * s, 1.2f * s}, 0.3f, 6, color);
-    DrawTriangle(Vector2{c.x - s, c.y + 0.2f * s}, Vector2{c.x, c.y + 1.2f * s}, Vector2{c.x + s, c.y + 0.2f * s}, color);
+// Liquid colour of a potion icon by content id (presentation metadata; unknown ids get the default).
+Color potionTint(const std::string& id) {
+    static const std::map<std::string, Color> kTints{
+        {"health_potion", Color{236, 84, 92, 255}},   {"energy_potion", Color{255, 206, 84, 255}},
+        {"fire_potion", Color{255, 132, 58, 255}},    {"block_potion", Color{110, 176, 250, 255}},
+        {"weak_potion", Color{150, 204, 110, 255}},   {"strength_potion", Color{240, 120, 170, 255}},
+    };
+    const auto it = kTints.find(id);
+    return it == kTints.end() ? theme::accent : it->second;
 }
 
-void drawSword(Vector2 c, float s, Color color) {
-    DrawLineEx(Vector2{c.x - s, c.y + s}, Vector2{c.x + s, c.y - s}, 4.0f, color);
-    DrawLineEx(Vector2{c.x - s * 0.9f, c.y + s * 0.2f}, Vector2{c.x - s * 0.2f, c.y + s * 0.9f}, 4.0f, color);
-}
+Vector2 centerOf(const app::Rect& r) { return Vector2{r.x + r.width / 2.0f, r.y + r.height / 2.0f}; }
 
-void drawArrow(Vector2 c, float s, bool up, Color color) {
-    const float d = up ? -1.0f : 1.0f;
-    DrawLineEx(Vector2{c.x, c.y - d * s}, Vector2{c.x, c.y + d * s}, 5.0f, color);
-    if (up) {
-        DrawTriangle(Vector2{c.x, c.y - s - 6}, Vector2{c.x - 9, c.y - s + 6}, Vector2{c.x + 9, c.y - s + 6}, color);
-    } else {
-        DrawTriangle(Vector2{c.x, c.y + s + 6}, Vector2{c.x + 9, c.y + s - 6}, Vector2{c.x - 9, c.y + s - 6}, color);
+// "Strike ×3" lines of a pile, sorted by name so the draw order stays hidden.
+std::string pileSummary(const core::DeckManager& deck, core::Pile pile) {
+    std::map<std::string, int> counts;
+    for (const core::Card* card : deck.cards(pile)) {
+        ++counts[card->title()];
     }
+    std::string text;
+    for (const auto& [title, count] : counts) {
+        text += (text.empty() ? "" : "\n") + title + (count > 1 ? " ×" + std::to_string(count) : "");
+    }
+    return text.empty() ? "Trống" : text;
 }
 
-std::string pileLabel(const char* name, std::size_t count) { return std::string(name) + ": " + std::to_string(count); }
+void countBadge(const ResourceCache& res, Vector2 center, std::size_t count) {
+    DrawCircleV(center, 15.0f, theme::ink);
+    DrawCircleV(center, 13.0f, Color{52, 46, 70, 255});
+    DrawRing(center, 12.0f, 13.5f, 0.0f, 360.0f, 32, theme::gold);
+    draw::textCentered(res, FontRole::Label, std::to_string(count), Vector2{center.x, center.y - 1.0f}, theme::text);
+}
 
 }  // namespace
 
-void BattleHUDRenderer::update(float dtSeconds) {
-    time_ += dtSeconds;
-    const app::VisualEventQueue& queue = battle_.hudView().queue();
-    if (queue.startedCount() == seenStarted_) {
+BattleHUDRenderer::BattleHUDRenderer(const app::BattleController& battle, const ResourceCache& res,
+                                     const core::RunSession& run, const core::IContentCatalog& content)
+    : battle_(battle), res_(res), run_(run), content_(content), backdrop_(moodFor(run.currentNode().nodeType())) {
+    fadeIn_.start(0.45f);
+}
+
+void BattleHUDRenderer::syncEnemyViews() {
+    const core::CombatEngine& engine = battle_.engine();
+    if (enemies_.size() == engine.enemyCount()) {
         return;
     }
-    seenStarted_ = queue.startedCount();
-    const app::VisualEventQueue::VisualEvent* event = queue.current();
-    if (event == nullptr) {
-        return;
-    }
-    switch (event->kind) {
-        case Kind::Damage:
-        case Kind::EnemyDefeated:
-            res_.play(Sfx::Hit);
-            break;
-        case Kind::Block:
-            res_.play(Sfx::Block);
-            break;
-        case Kind::CardPlayed:
-        case Kind::PotionUsed:
-        case Kind::DeckReshuffled:
-            res_.play(Sfx::Card);
-            break;
-        case Kind::BattleEnded:
-            res_.play(battle_.hudView().ended() == core::BattleOutcome::Victory ? Sfx::Victory : Sfx::Defeat);
-            break;
-        case Kind::Heal:
-        case Kind::Status:
-        case Kind::TurnStarted:
-        case Kind::BossPhase:
-            break;
+    enemies_.clear();
+    for (std::size_t i = 0; i < engine.enemyCount(); ++i) {
+        enemies_.emplace_back(engine.enemy(i).id(), tierFor(run_.currentNode().nodeType()));
     }
 }
 
-Vector2 BattleHUDRenderer::anchorFor(core::Side side, std::size_t enemyIndex) const {
-    const app::BattleLayout& layout = battle_.layout();
-    const app::Rect r = side == core::Side::Player ? layout.player()
-                                                   : layout.enemy(enemyIndex, battle_.engine().enemyCount());
-    return Vector2{r.x + r.width / 2.0f, r.y + r.height * 0.35f};
+// True only while the enemies' actions are still playing out (not during the player's own turn banner).
+bool BattleHUDRenderer::enemyActing() const {
+    return battle_.engine().phase() == core::BattlePhase::EnemyTurn ||
+           battle_.hudView().queue().hasPending(Kind::TurnStarted, core::Side::Player, 0);
 }
 
-Vector2 BattleHUDRenderer::shakeFor(core::Side side, std::size_t enemyIndex) const {
-    const app::VisualEventQueue& queue = battle_.hudView().queue();
+bool BattleHUDRenderer::enemyShown(std::size_t enemyIndex) const {
+    const auto& queue = battle_.hudView().queue();
     const auto* event = queue.current();
-    if (event == nullptr || event->kind != Kind::Damage || event->side != side ||
-        (side == core::Side::Enemy && event->enemyIndex != enemyIndex)) {
-        return Vector2{0, 0};
-    }
-    const float strength = 10.0f * (1.0f - queue.progress());
-    return Vector2{strength * std::sin(queue.progress() * 40.0f), 0.0f};
-}
-
-void BattleHUDRenderer::draw() const {
-    drawBackground();
-    drawTopBar();
-    drawPotions();
-    drawPlayer();
-    drawEnemies();
-    drawPilesAndEnergy();
-    drawEndTurn();
-    drawDragGuide();
-    drawHand();
-    drawAnimation();
-    drawTooltip();
-}
-
-void BattleHUDRenderer::drawBackground() const {
-    DrawRectangleGradientV(0, 0, static_cast<int>(app::kScreenWidth), 400, Color{26, 22, 40, 255},
-                           Color{44, 36, 54, 255});
-    DrawRectangleGradientV(0, 400, static_cast<int>(app::kScreenWidth), 320, Color{36, 30, 40, 255},
-                           Color{14, 12, 18, 255});
-    for (int i = 0; i < 9; ++i) {  // dungeon pillars
-        const float x = 40.0f + 150.0f * static_cast<float>(i);
-        DrawRectangleGradientV(static_cast<int>(x), 50, 26, 350, Color{50, 44, 66, 160}, Color{30, 26, 40, 40});
-    }
-    DrawEllipse(240, 380, 130, 18, Color{0, 0, 0, 90});
-}
-
-void BattleHUDRenderer::drawTopBar() const {
-    const core::CombatEngine& engine = battle_.engine();
-    DrawRectangle(0, 0, static_cast<int>(app::kScreenWidth), 48, Color{12, 12, 20, 230});
-    DrawLine(0, 48, static_cast<int>(app::kScreenWidth), 48, theme::panelBorder);
-    std::string turnLabel;
-    Color turnColor = theme::gold;
-    switch (engine.phase()) {
-        case core::BattlePhase::Victory:
-            turnLabel = app::text::kVictory;
-            break;
-        case core::BattlePhase::Defeat:
-            turnLabel = app::text::kDefeat;
-            turnColor = theme::bad;
-            break;
-        case core::BattlePhase::PlayerTurn:
-        case core::BattlePhase::NotStarted:
-            turnLabel = std::string(app::text::kPlayerTurn) + " — lượt " + std::to_string(engine.turnCount());
-            break;
-        case core::BattlePhase::EnemyTurn:
-            turnLabel = std::string(app::text::kEnemyTurn) + " — lượt " + std::to_string(engine.turnCount());
-            turnColor = theme::bad;
-            break;
-    }
-    draw::text(res_, FontRole::Body, turnLabel, Vector2{16, 12}, turnColor);
-    const core::Player& player = engine.player();
-    draw::text(res_, FontRole::Body, std::string(app::text::kGold) + ": " + std::to_string(player.gold()),
-               Vector2{330, 12}, theme::gold);
-    std::string relics = std::string(app::text::kRelic) + ":";
-    for (std::size_t i = 0; i < player.relicCount(); ++i) {
-        relics += (i == 0 ? " " : ", ") + player.relicAt(i).name();
-    }
-    if (player.relicCount() == 0) {
-        relics += " —";
-    }
-    draw::text(res_, FontRole::Small, relics, Vector2{470, 15}, theme::accent);
-    draw::text(res_, FontRole::Small, "ESC: Tạm dừng  •  E: Kết thúc lượt  •  1–9: chọn thẻ",
-               Vector2{app::kScreenWidth - 410.0f, 15}, theme::textDim);
-}
-
-void BattleHUDRenderer::drawPotions() const {
-    const core::CombatEngine& engine = battle_.engine();
-    const core::Player& player = engine.player();
-    const auto& input = battle_.input();
-    draw::text(res_, FontRole::Small, app::text::kPotions, Vector2{20, 112}, theme::textDim);
-    for (int s = 0; s < player.potionSlots(); ++s) {
-        const auto slot = static_cast<std::size_t>(s);
-        const app::Rect r = battle_.layout().potionSlot(slot);
-        const bool targeting = input.targetingPotion() == slot;
-        DrawRectangleRounded(draw::rl(r), 0.25f, 6, Color{30, 30, 44, 255});
-        DrawRectangleRoundedLinesEx(draw::rl(r), 0.25f, 6, targeting ? 3.0f : 1.5f,
-                                    targeting ? theme::gold : theme::panelBorder);
-        if (const core::Potion* potion = player.potionAt(slot)) {
-            // Offensive potions (aimed at enemies) red, the rest green; grey outside the player's turn.
-            const Color kind = potion->targeting() == core::Targeting::Self ? theme::good : theme::bad;
-            const Color liquid = engine.canUsePotions() ? kind : theme::textDim;
-            const Vector2 c{r.x + r.width / 2.0f, r.y + r.height / 2.0f + 5.0f};
-            DrawCircleV(c, 14.0f, liquid);
-            DrawRectangleV(Vector2{c.x - 5, c.y - 24}, Vector2{10, 12}, liquid);
-            DrawRectangleV(Vector2{c.x - 7, c.y - 27}, Vector2{14, 4}, Color{150, 110, 70, 255});
-        }
-    }
-}
-
-void BattleHUDRenderer::drawHealth(const core::Combatant& who, const app::Rect& box, core::Side side,
-                                   std::size_t enemyIndex) const {
-    const int hp = shownHp(who, side, enemyIndex);
-    const app::Rect bar{box.x + 10.0f, box.y + box.height + 8.0f, box.width - 20.0f, 20.0f};
-    draw::bar(bar, hp, who.maxHp(), theme::hp, theme::hpBack);
-    draw::textInBox(res_, FontRole::Small, std::to_string(hp) + "/" + std::to_string(who.maxHp()), bar,
-                    theme::text);
-    const int block = battle_.hudView().shownBlock(side, enemyIndex);
-    if (block > 0) {
-        const Vector2 c{bar.x - 2.0f, bar.y + 8.0f};
-        drawShield(c, 15.0f, theme::block);
-        draw::textCentered(res_, FontRole::Small, std::to_string(block), Vector2{c.x, c.y + 2.0f}, theme::text);
-    }
-    draw::textCentered(res_, FontRole::Body, who.name(), Vector2{box.x + box.width / 2.0f, bar.y + 36.0f},
-                       theme::text);
-    drawStatuses(side, enemyIndex, Vector2{box.x + 6.0f, bar.y + 52.0f});
+    const bool dying = event != nullptr && event->kind == Kind::EnemyDefeated && event->side == core::Side::Enemy &&
+                       event->enemyIndex == enemyIndex;
+    return battle_.engine().enemy(enemyIndex).isAlive() || dying ||
+           queue.hasPending(Kind::EnemyDefeated, core::Side::Enemy, enemyIndex);
 }
 
 int BattleHUDRenderer::shownHp(const core::Combatant& who, core::Side side, std::size_t enemyIndex) const {
@@ -235,117 +135,375 @@ int BattleHUDRenderer::shownHp(const core::Combatant& who, core::Side side, std:
     return std::clamp(hp, 0, who.maxHp());
 }
 
-void BattleHUDRenderer::drawStatuses(core::Side side, std::size_t enemyIndex, Vector2 topLeft) const {
-    float x = topLeft.x;
-    for (const app::VisualEventQueue::StatusChip& status : battle_.hudView().shownStatuses(side, enemyIndex)) {
-        const std::string label = app::text::of(status.type) + " " + std::to_string(status.stacks);
-        const float w = draw::measure(res_, FontRole::Small, label).x + 14.0f;
-        const Rectangle chip{x, topLeft.y, w, 24.0f};
-        DrawRectangleRounded(chip, 0.5f, 6, Fade(statusColor(status.type), 0.85f));
-        draw::textCentered(res_, FontRole::Small, label, Vector2{chip.x + w / 2.0f, chip.y + 12.0f}, theme::text);
-        x += w + 6.0f;
+const CombatantView& BattleHUDRenderer::viewFor(core::Side side, std::size_t enemyIndex) const {
+    if (side == core::Side::Enemy && enemyIndex < enemies_.size()) {
+        return enemies_[enemyIndex];
+    }
+    return hero_;
+}
+
+CombatantFrame BattleHUDRenderer::frameFor(core::Side side, std::size_t enemyIndex) const {
+    const core::CombatEngine& engine = battle_.engine();
+    const auto& queue = battle_.hudView().queue();
+    CombatantFrame frame;
+    frame.time = time_;
+    const core::Combatant* who = &engine.player();
+    if (side == core::Side::Player) {
+        frame.box = battle_.layout().player();
+    } else {
+        who = &engine.enemy(enemyIndex);
+        frame.box = battle_.layout().enemy(enemyIndex, engine.enemyCount());
+        frame.targeted = battle_.input().mode() != Mode::Idle && battle_.input().hoveredEnemy() == enemyIndex;
+        const auto* event = queue.current();
+        if (event != nullptr && event->kind == Kind::EnemyDefeated && event->side == side && event->enemyIndex == enemyIndex) {
+            frame.alpha = 1.0f - queue.progress();
+        }
+    }
+    frame.name = who->name();
+    frame.hp = shownHp(*who, side, enemyIndex);
+    frame.maxHp = who->maxHp();
+    frame.block = battle_.hudView().shownBlock(side, enemyIndex);
+    frame.statuses = battle_.hudView().shownStatuses(side, enemyIndex);
+    return frame;
+}
+
+Vector2 BattleHUDRenderer::anchorFor(core::Side side, std::size_t enemyIndex) const {
+    const CombatantFrame frame = frameFor(side, enemyIndex);
+    const Vector2 c = viewFor(side, enemyIndex).figureCenter(frame);
+    return Vector2{c.x, c.y - 30.0f};
+}
+
+void BattleHUDRenderer::update(float dtSeconds) {
+    time_ += dtSeconds;
+    syncEnemyViews();
+    const core::CombatEngine& engine = battle_.engine();
+    const app::VisualEventQueue& queue = battle_.hudView().queue();
+    if (queue.startedCount() != seenStarted_) {
+        seenStarted_ = queue.startedCount();
+        if (const VisualEvent* event = queue.current()) {
+            onEventStarted(*event);
+        }
+    }
+    backdrop_.update(dtSeconds);
+    hero_.update(dtSeconds, shownHp(engine.player(), core::Side::Player, 0));
+    for (std::size_t i = 0; i < enemies_.size(); ++i) {
+        enemies_[i].update(dtSeconds, shownHp(engine.enemy(i), core::Side::Enemy, i));
+        enemies_[i].setEnraged(battle_.hudView().enemyPhase(i) >= 2 &&
+                               !queue.hasPending(Kind::BossPhase, core::Side::Enemy, i));
+    }
+    // The new hand is dealt only once the enemy turn has finished playing out on screen.
+    hand_.update(dtSeconds, battle_, mouse_, !queue.hasPending(Kind::TurnStarted, core::Side::Player, 0));
+    floating_.update(dtSeconds);
+    sparks_.update(dtSeconds);
+    shake_.update(dtSeconds);
+    fadeIn_.update(dtSeconds);
+}
+
+void BattleHUDRenderer::onEventStarted(const VisualEvent& event) {
+    const core::CombatEngine& engine = battle_.engine();
+    const Vector2 at = anchorFor(event.side, event.enemyIndex);
+    fx::ParticleStyle burst;
+    switch (event.kind) {
+        case Kind::Damage: {
+            res_.play(Sfx::Hit);
+            const core::Combatant& target = event.side == core::Side::Player
+                                                ? static_cast<const core::Combatant&>(engine.player())
+                                                : engine.enemy(event.enemyIndex);
+            if (event.side == core::Side::Player) {
+                hero_.hit();
+                if (enemyActing()) {
+                    for (std::size_t i = 0; i < enemies_.size(); ++i) {
+                        if (enemyShown(i)) {
+                            enemies_[i].lunge();
+                        }
+                    }
+                }
+            } else if (event.enemyIndex < enemies_.size()) {
+                enemies_[event.enemyIndex].hit();
+                if (!enemyActing()) {
+                    hero_.lunge();
+                }
+            }
+            floating_.add("-" + std::to_string(event.amount), at, theme::bad, FontRole::Title, 0.95f);
+            burst.color = Color{255, 214, 170, 255};
+            burst.speedMin = 90.0f;
+            burst.speedMax = 330.0f;
+            burst.gravity = 500.0f;
+            burst.lifeMax = 0.55f;
+            sparks_.emit(at, 22, burst);
+            burst.color = theme::bad;
+            sparks_.emit(at, 12, burst);
+            if (static_cast<float>(event.amount) >= kBigHitShare * static_cast<float>(target.maxHp())) {
+                shakePower_ = std::min(14.0f, 5.0f + static_cast<float>(event.amount) * 0.4f);
+                shake_.start(0.35f);
+            }
+            break;
+        }
+        case Kind::Heal:
+            floating_.add("+" + std::to_string(event.amount), at, theme::good, FontRole::Title, 0.95f);
+            burst.color = theme::good;
+            burst.speedMin = 30.0f;
+            burst.speedMax = 110.0f;
+            burst.spreadDeg = 80.0f;
+            burst.lifeMax = 1.0f;
+            sparks_.emit(Vector2{at.x, at.y + 50.0f}, 20, burst);
+            break;
+        case Kind::Block:
+            if (event.duration > 0.0f) {
+                res_.play(Sfx::Block);
+                floating_.add("+" + std::to_string(event.amount - event.blockBefore) + " " + app::text::kBlock, at,
+                              theme::block, FontRole::Heading, 0.9f);
+                burst.color = theme::block;
+                burst.speedMin = 40.0f;
+                burst.speedMax = 140.0f;
+                sparks_.emit(at, 16, burst);
+            }
+            break;
+        case Kind::Status:
+            burst.color = theme::accent;
+            burst.speedMin = 20.0f;
+            burst.speedMax = 90.0f;
+            burst.sizeMax = 3.5f;
+            sparks_.emit(Vector2{at.x, at.y + 40.0f}, 10, burst);
+            break;
+        case Kind::CardPlayed:
+        case Kind::PotionUsed:
+            res_.play(Sfx::Card);
+            break;
+        case Kind::DeckReshuffled: {
+            res_.play(Sfx::Card);
+            const Vector2 pile = centerOf(battle_.layout().drawPile());
+            floating_.add(app::text::kDeckReshuffled, Vector2{pile.x + 110.0f, pile.y - 40.0f}, theme::gold,
+                          FontRole::Label, 1.1f);
+            break;
+        }
+        case Kind::EnemyDefeated:
+            res_.play(Sfx::Hit);
+            burst.color = Color{220, 210, 240, 255};
+            burst.speedMin = 60.0f;
+            burst.speedMax = 260.0f;
+            burst.lifeMax = 1.0f;
+            burst.sizeMax = 6.0f;
+            sparks_.emit(at, 46, burst);
+            break;
+        case Kind::BossPhase:
+            burst.color = theme::bad;
+            burst.speedMin = 120.0f;
+            burst.speedMax = 420.0f;
+            burst.lifeMax = 1.1f;
+            burst.sizeMax = 6.0f;
+            sparks_.emit(at, 70, burst);
+            shakePower_ = 16.0f;
+            shake_.start(0.7f);
+            break;
+        case Kind::BattleEnded:
+            res_.play(battle_.hudView().ended() == core::BattleOutcome::Victory ? Sfx::Victory : Sfx::Defeat);
+            break;
+        case Kind::TurnStarted:
+            break;
     }
 }
 
-void BattleHUDRenderer::drawPlayer() const {
-    const core::Player& player = battle_.engine().player();
-    const app::Rect r = battle_.layout().player();
-    const Vector2 shake = shakeFor(core::Side::Player, 0);
-    const float cx = r.x + r.width / 2.0f + shake.x;
-    const float base = r.y + r.height;
-    const float bob = 3.0f * std::sin(time_ * 2.0f);
-    // A simple armoured knight.
-    DrawRectangleRounded(Rectangle{cx - 34, base - 120 + bob, 68, 100}, 0.3f, 6, Color{120, 130, 150, 255});
-    DrawRectangleRounded(Rectangle{cx - 26, base - 165 + bob, 52, 50}, 0.4f, 6, Color{160, 170, 190, 255});
-    DrawRectangle(static_cast<int>(cx - 18), static_cast<int>(base - 146 + bob), 36, 7, Color{30, 30, 40, 255});
-    DrawRectangle(static_cast<int>(cx - 26), static_cast<int>(base - 22), 20, 22, Color{80, 86, 100, 255});
-    DrawRectangle(static_cast<int>(cx + 6), static_cast<int>(base - 22), 20, 22, Color{80, 86, 100, 255});
-    DrawLineEx(Vector2{cx + 40, base - 60 + bob}, Vector2{cx + 80, base - 170 + bob}, 6.0f, Color{210, 215, 230, 255});
-    DrawLineEx(Vector2{cx + 28, base - 74 + bob}, Vector2{cx + 56, base - 62 + bob}, 6.0f, theme::gold);
-    drawShield(Vector2{cx - 46, base - 90 + bob}, 22.0f, Color{120, 60, 60, 255});
-    drawHealth(player, r, core::Side::Player, 0);
+void BattleHUDRenderer::draw() const {
+    // Only the world layer shakes; the HUD stays put so it remains readable.
+    rlPushMatrix();
+    if (shake_.active()) {
+        const float power = shakePower_ * (1.0f - shake_.t());
+        rlTranslatef(power * std::sin(time_ * 71.0f), power * std::cos(time_ * 57.0f), 0.0f);
+    }
+    backdrop_.draw();
+    drawCombatants();
+    sparks_.draw();
+    backdrop_.drawFront();
+    rlPopMatrix();
+
+    drawTopBar();
+    drawPotions();
+    drawPilesAndEnergy();
+    drawEndTurn();
+    hand_.draw(res_);
+    drawDragGuide();
+    floating_.draw(res_);
+    drawBanner();
+    drawTooltip();
+    fadeIn_.draw();
 }
 
-void BattleHUDRenderer::drawIntent(std::size_t enemyIndex, const app::Rect& box) const {
+void BattleHUDRenderer::drawCombatants() const {
+    hero_.draw(res_, frameFor(core::Side::Player, 0));
+    for (std::size_t i = 0; i < enemies_.size(); ++i) {
+        if (!enemyShown(i)) {
+            continue;
+        }
+        const CombatantFrame frame = frameFor(core::Side::Enemy, i);
+        enemies_[i].draw(res_, frame);
+        // Intents are the enemies' next moves: shown once their current turn has finished playing out.
+        if (battle_.engine().enemy(i).isAlive() && !enemyActing()) {
+            drawIntent(i);
+        }
+        if (battle_.hudView().enemyPhase(i) >= 2 && frame.alpha >= 0.99f &&
+            !battle_.hudView().queue().hasPending(Kind::BossPhase, core::Side::Enemy, i)) {
+            const app::Rect bar = CombatantView::healthBar(frame.box);
+            const float y = CombatantView::statusBadge(frame.box, 0, 1).y + 46.0f;
+            draw::pill(res_, FontRole::Small, app::text::kBossPhase2, Vector2{bar.x + bar.width / 2.0f, y},
+                       Color{176, 40, 44, 255});
+        }
+    }
+}
+
+app::Rect BattleHUDRenderer::intentBox(std::size_t enemyIndex) const {
+    const app::Rect box = battle_.layout().enemy(enemyIndex, battle_.engine().enemyCount());
+    return app::Rect{box.x + box.width / 2.0f - 62.0f, box.y - 60.0f, 124.0f, 50.0f};
+}
+
+void BattleHUDRenderer::drawIntent(std::size_t enemyIndex) const {
     const core::CombatEngine& engine = battle_.engine();
     const core::Intent& intent = engine.enemy(enemyIndex).nextIntent();
-    const Vector2 c{box.x + box.width / 2.0f, box.y - 28.0f};
+    const app::Rect box = intentBox(enemyIndex);
+    const float bob = 4.0f * std::sin(time_ * 2.6f + static_cast<float>(enemyIndex) * 1.3f);
+    const float cy = box.y + box.height / 2.0f + bob;
+
+    const char* mainIcon = "intent_unknown";
+    Color color = theme::textDim;
+    const char* extraIcon = nullptr;
+    Color extraColor = theme::text;
     std::string value;
     if (intent.hasAttack()) {
-        drawSword(Vector2{c.x - 22, c.y}, 12.0f, theme::bad);
+        mainIcon = "intent_attack";
+        color = Color{255, 112, 96, 255};
         value = std::to_string(engine.previewIntentDamage(enemyIndex));
         if (intent.hits() > 1) {
             value += "×" + std::to_string(intent.hits());
         }
-    }
-    if (intent.block() > 0) {
-        drawShield(Vector2{intent.hasAttack() ? c.x + 40 : c.x - 22, c.y - 4}, 11.0f, theme::block);
-        if (!intent.hasAttack()) {
-            value = std::to_string(intent.block());
+        if (intent.block() > 0) {
+            extraIcon = "intent_block";
+            extraColor = theme::block;
+        } else if (intent.type() == core::IntentType::AttackBuff) {
+            extraIcon = "intent_buff";
+            extraColor = theme::strength;
+        } else if (intent.type() == core::IntentType::AttackDebuff) {
+            extraIcon = "intent_debuff";
+            extraColor = theme::vulnerable;
         }
+    } else if (intent.block() > 0) {
+        mainIcon = "intent_block";
+        color = theme::block;
+        value = std::to_string(intent.block());
+    } else if (intent.type() == core::IntentType::Buff) {
+        mainIcon = "intent_buff";
+        color = theme::strength;
+    } else if (intent.type() == core::IntentType::Debuff) {
+        mainIcon = "intent_debuff";
+        color = theme::vulnerable;
     }
-    if (!intent.hasAttack() && intent.block() == 0) {
-        const bool buff = intent.type() == core::IntentType::Buff;
-        drawArrow(Vector2{c.x - 22, c.y}, 10.0f, buff, buff ? theme::energy : Color{170, 110, 220, 255});
-    }
+    const float iconSize = 42.0f;
+    const float valueWidth = value.empty() ? 0.0f : draw::measure(res_, FontRole::Heading, value).x + 4.0f;
+    const float extraWidth = extraIcon != nullptr ? 26.0f : 0.0f;
+    float x = box.x + box.width / 2.0f - (iconSize + valueWidth + extraWidth) / 2.0f;
+    draw::radialGlow(Vector2{x + iconSize / 2.0f, cy}, 34.0f, Fade(color, 0.28f));
+    draw::iconShaded(res_, mainIcon, Vector2{x + iconSize / 2.0f, cy}, iconSize, theme::lighten(color, 0.35f), color);
+    x += iconSize + 4.0f;
     if (!value.empty()) {
-        draw::text(res_, FontRole::Heading, value, Vector2{c.x - 4, c.y - 17}, theme::text);
+        draw::textShadowed(res_, FontRole::Heading, value, Vector2{x + valueWidth / 2.0f - 2.0f, cy}, theme::text);
+        x += valueWidth;
     }
-    draw::textCentered(res_, FontRole::Small, app::text::of(intent.type()), Vector2{c.x, c.y - 30.0f}, theme::textDim);
+    if (extraIcon != nullptr) {
+        draw::iconShaded(res_, extraIcon, Vector2{x + 13.0f, cy + 4.0f}, 24.0f, theme::lighten(extraColor, 0.3f), extraColor);
+    }
 }
 
-void BattleHUDRenderer::drawEnemies() const {
+std::string BattleHUDRenderer::stageLabel() const {
+    return "Tầng " + std::to_string(run_.currentStage()) + "/" + std::to_string(run_.stageCount()) + " · " +
+           run_.currentNode().title();
+}
+
+Vector2 BattleHUDRenderer::relicCenter(std::size_t index) const {
+    // The relic row starts after the stage label, however long the stage title is.
+    const float first = std::max(474.0f, kStageLabelX + draw::measure(res_, FontRole::Small, stageLabel()).x + 34.0f);
+    return Vector2{first + static_cast<float>(index) * (2.0f * kRelicRadius + 8.0f), kTopBarHeight / 2.0f};
+}
+
+void BattleHUDRenderer::drawTopBar() const {
     const core::CombatEngine& engine = battle_.engine();
-    const auto& queue = battle_.hudView().queue();
-    const auto* event = queue.current();
-    const std::size_t count = engine.enemyCount();
-    for (std::size_t i = 0; i < count; ++i) {
-        const core::Enemy& enemy = engine.enemy(i);
-        const bool dying = event != nullptr && event->kind == Kind::EnemyDefeated && event->side == core::Side::Enemy &&
-                           event->enemyIndex == i;
-        // A defeated enemy stays on screen until its defeat animation has played.
-        const bool defeatQueued = queue.hasPending(Kind::EnemyDefeated, core::Side::Enemy, i);
-        if (!enemy.isAlive() && !dying && !defeatQueued) {
-            continue;
+    const core::Player& player = engine.player();
+    const int w = static_cast<int>(app::kScreenWidth);
+    DrawRectangleGradientV(0, 0, w, static_cast<int>(kTopBarHeight), Color{30, 26, 42, 245}, Color{14, 12, 22, 245});
+    DrawRectangle(0, static_cast<int>(kTopBarHeight) - 2, w, 1, theme::darken(theme::gold, 0.45f));
+    DrawRectangleGradientV(0, static_cast<int>(kTopBarHeight), w, 10, Fade(BLACK, 0.45f), Fade(BLACK, 0.0f));
+    const float cy = kTopBarHeight / 2.0f - 1.0f;
+
+    draw::iconShaded(res_, "heart", Vector2{28.0f, cy}, 28.0f, Color{255, 120, 120, 255}, Color{200, 50, 60, 255});
+    draw::text(res_, FontRole::Label,
+               std::to_string(shownHp(player, core::Side::Player, 0)) + "/" + std::to_string(player.maxHp()),
+               Vector2{48.0f, cy - 10.0f}, Color{255, 150, 150, 255});
+    draw::iconShaded(res_, "coin", Vector2{138.0f, cy}, 26.0f, theme::lighten(theme::gold, 0.3f), theme::darken(theme::gold, 0.2f));
+    draw::text(res_, FontRole::Label, std::to_string(player.gold()), Vector2{157.0f, cy - 10.0f}, theme::gold);
+
+    draw::text(res_, FontRole::Small, stageLabel(), Vector2{kStageLabelX, cy - 10.0f}, theme::parchment);
+
+    for (std::size_t i = 0; i < player.relicCount(); ++i) {
+        const Vector2 c = relicCenter(i);
+        const bool hot = CheckCollisionPointCircle(draw::rl(mouse_), c, kRelicRadius + 2.0f);
+        draw::medallion(res_, icons::relic(res_, player.relicAt(i).id()), c, kRelicRadius + (hot ? 2.0f : 0.0f),
+                        Color{74, 58, 110, 255}, theme::gold, theme::parchment);
+    }
+
+    std::string turn;
+    Color turnColor = theme::gold;
+    switch (engine.phase()) {
+        case core::BattlePhase::Victory:
+            turn = app::text::kVictory;
+            break;
+        case core::BattlePhase::Defeat:
+            turn = app::text::kDefeat;
+            turnColor = theme::bad;
+            break;
+        case core::BattlePhase::PlayerTurn:
+        case core::BattlePhase::NotStarted:
+            if (enemyActing()) {  // the engine is already on the next turn; the screen is still on theirs
+                turn = app::text::kEnemyTurn;
+                turnColor = theme::bad;
+            } else {
+                turn = std::string(app::text::kPlayerTurn) + " · " + std::to_string(engine.turnCount());
+            }
+            break;
+        case core::BattlePhase::EnemyTurn:
+            turn = std::string(app::text::kEnemyTurn) + " · " + std::to_string(engine.turnCount());
+            turnColor = theme::bad;
+            break;
+    }
+    const std::string hints = "ESC tạm dừng  ·  E kết thúc lượt  ·  1–9 chọn thẻ";
+    const float hintsWidth = draw::measure(res_, FontRole::Tiny, hints).x;
+    draw::text(res_, FontRole::Tiny, hints, Vector2{app::kScreenWidth - hintsWidth - 14.0f, cy - 8.0f}, theme::textDim);
+    const float turnWidth = draw::measure(res_, FontRole::Label, turn).x;
+    draw::text(res_, FontRole::Label, turn, Vector2{app::kScreenWidth - hintsWidth - turnWidth - 40.0f, cy - 10.0f}, turnColor);
+}
+
+void BattleHUDRenderer::drawPotions() const {
+    const core::CombatEngine& engine = battle_.engine();
+    const core::Player& player = engine.player();
+    for (int s = 0; s < player.potionSlots(); ++s) {
+        const auto slot = static_cast<std::size_t>(s);
+        const app::Rect r = battle_.layout().potionSlot(slot);
+        const bool targeting = battle_.input().targetingPotion() == slot;
+        const core::Potion* potion = player.potionAt(slot);
+        const bool hot = potion != nullptr && r.contains(mouse_);
+        draw::PanelStyle socket;
+        socket.top = Color{22, 20, 32, 235};
+        socket.bottom = Color{40, 36, 56, 235};
+        socket.border = targeting ? theme::gold : (hot ? theme::text : Color{96, 86, 122, 255});
+        socket.radius = 10.0f;
+        socket.shadow = 6.0f;
+        draw::panel(r, socket);
+        if (targeting) {
+            draw::glow(r, 10.0f, theme::gold, 8.0f);
         }
-        const float alpha = dying ? 1.0f - queue.progress() : 1.0f;
-        const app::Rect r = battle_.layout().enemy(i, count);
-        const Vector2 shake = shakeFor(core::Side::Enemy, i);
-        const bool hovered = battle_.input().hoveredEnemy() == i && battle_.input().mode() != app::BattleInputController::Mode::Idle;
-        const float cx = r.x + r.width / 2.0f + shake.x;
-        const float base = r.y + r.height;
-        const float squash = 4.0f * std::sin(time_ * 3.0f + static_cast<float>(i));
-        const bool enraged = battle_.hudView().enemyPhase(i) >= 2 &&
-                             !queue.hasPending(Kind::BossPhase, core::Side::Enemy, i);
-        if (enraged) {
-            DrawCircleV(Vector2{cx, base - 60}, 92.0f + 6.0f * std::sin(time_ * 5.0f),
-                        Fade(theme::bad, (0.22f + 0.08f * std::sin(time_ * 5.0f)) * alpha));
-        }
-        DrawEllipse(static_cast<int>(cx), static_cast<int>(base), 70, 12, Fade(BLACK, 0.35f * alpha));
-        const Color body = Fade(enemyColor(enemy.id()), alpha);
-        DrawEllipse(static_cast<int>(cx), static_cast<int>(base - 60 - squash / 2), 66 + squash,
-                    70 - squash, body);
-        DrawCircleV(Vector2{cx - 20, base - 80}, 10, Fade(RAYWHITE, alpha));
-        DrawCircleV(Vector2{cx + 20, base - 80}, 10, Fade(RAYWHITE, alpha));
-        DrawCircleV(Vector2{cx - 18, base - 78}, 5, Fade(enraged ? theme::bad : BLACK, alpha));
-        DrawCircleV(Vector2{cx + 22, base - 78}, 5, Fade(enraged ? theme::bad : BLACK, alpha));
-        DrawLineEx(Vector2{cx - 30, base - 96}, Vector2{cx - 10, base - 90}, 4.0f, Fade(BLACK, alpha));
-        DrawLineEx(Vector2{cx + 30, base - 96}, Vector2{cx + 10, base - 90}, 4.0f, Fade(BLACK, alpha));
-        if (hovered) {
-            DrawRectangleRoundedLinesEx(draw::rl(r), 0.1f, 6, 3.0f, theme::gold);
-        }
-        if (enemy.isAlive()) {
-            drawIntent(i, r);
-        }
-        if (!dying) {
-            drawHealth(enemy, r, core::Side::Enemy, i);
-        }
-        if (enraged && enemy.isAlive()) {
-            const float w = draw::measure(res_, FontRole::Small, app::text::kBossPhase2).x + 18.0f;
-            const Rectangle chip{r.x + r.width / 2.0f - w / 2.0f, base + 90.0f, w, 24.0f};
-            DrawRectangleRounded(chip, 0.5f, 6, theme::bad);
-            draw::textCentered(res_, FontRole::Small, app::text::kBossPhase2,
-                               Vector2{chip.x + w / 2.0f, chip.y + 12.0f}, theme::text);
+        if (potion != nullptr) {
+            const Color liquid = potionTint(potion->id());
+            const float alpha = engine.canUsePotions() ? 1.0f : 0.45f;
+            const Vector2 c{r.x + r.width / 2.0f, r.y + r.height / 2.0f - (hot ? 2.0f : 0.0f)};
+            draw::iconShaded(res_, icons::potion(res_, potion->id()), c, hot ? 42.0f : 38.0f, theme::lighten(liquid, 0.4f),
+                             theme::darken(liquid, 0.1f), 0.0f, alpha);
         }
     }
 }
@@ -355,251 +513,340 @@ void BattleHUDRenderer::drawPilesAndEnergy() const {
     const core::DeckManager& deck = engine.deck();
     const app::BattleLayout& layout = battle_.layout();
 
-    const app::Rect drawRect = layout.drawPile();
-    draw::panel(drawRect, Color{40, 50, 80, 255});
-    draw::textInBox(res_, FontRole::Heading, std::to_string(deck.size(core::Pile::Draw)), drawRect, theme::text);
-    draw::textCentered(res_, FontRole::Small, app::text::kDrawPile,
-                       Vector2{drawRect.x + drawRect.width / 2.0f, drawRect.y - 12.0f}, theme::textDim);
+    const Vector2 drawC = centerOf(layout.drawPile());
+    draw::medallion(res_, "deck", drawC, 33.0f, Color{46, 70, 128, 255}, Color{132, 164, 230, 255});
+    countBadge(res_, Vector2{drawC.x + 26.0f, drawC.y + 22.0f}, deck.size(core::Pile::Draw));
+    const Vector2 discardC = centerOf(layout.discardPile());
+    draw::medallion(res_, "discard", discardC, 33.0f, Color{118, 56, 66, 255}, Color{226, 140, 140, 255});
+    countBadge(res_, Vector2{discardC.x - 26.0f, discardC.y + 22.0f}, deck.size(core::Pile::Discard));
+    const Vector2 exhaustC = centerOf(layout.exhaustPile());
+    draw::medallion(res_, "exhaust", exhaustC, 19.0f, Color{70, 62, 84, 255}, Color{150, 140, 170, 255});
+    draw::textShadowed(res_, FontRole::Small, std::to_string(deck.size(core::Pile::Exhaust)),
+                       Vector2{exhaustC.x - 30.0f, exhaustC.y}, theme::textDim);
 
-    const app::Rect discardRect = layout.discardPile();
-    draw::panel(discardRect, Color{70, 40, 50, 255});
-    draw::textInBox(res_, FontRole::Heading, std::to_string(deck.size(core::Pile::Discard)), discardRect, theme::text);
-    draw::textCentered(res_, FontRole::Small, app::text::kDiscardPile,
-                       Vector2{discardRect.x + discardRect.width / 2.0f, discardRect.y - 12.0f}, theme::textDim);
-    draw::textCentered(res_, FontRole::Small, pileLabel(app::text::kExhaustPile, deck.size(core::Pile::Exhaust)),
-                       Vector2{discardRect.x + discardRect.width / 2.0f - 40.0f, discardRect.y - 36.0f},
-                       theme::textDim);
-
+    // Energy orb: glows while there is energy left.
     const core::Player& player = engine.player();
-    const Vector2 orb{drawRect.x + drawRect.width / 2.0f + 30.0f, drawRect.y - 90.0f};
-    DrawCircleV(orb, 38.0f, Color{60, 34, 10, 255});
-    DrawCircleV(orb, 33.0f, player.currentEnergy() > 0 ? theme::energy : theme::textDim);
-    draw::textCentered(res_, FontRole::Heading,
-                       std::to_string(player.currentEnergy()) + "/" + std::to_string(player.maxEnergy()), orb,
-                       Color{40, 20, 6, 255});
-    draw::textCentered(res_, FontRole::Small, app::text::kEnergy, Vector2{orb.x, orb.y - 50.0f}, theme::energy);
+    const app::Vec2 orbAt = layout.energyOrb();
+    const Vector2 orb{orbAt.x, orbAt.y};
+    const bool charged = player.currentEnergy() > 0;
+    const Color core = charged ? theme::energy : Color{110, 106, 120, 255};
+    if (charged) {
+        draw::radialGlow(orb, 70.0f + 5.0f * std::sin(time_ * 3.0f), Fade(theme::energy, 0.34f));
+    }
+    DrawCircleV(Vector2{orb.x, orb.y + 4.0f}, 44.0f, Fade(BLACK, 0.5f));
+    DrawCircleV(orb, 43.0f, theme::ink);
+    DrawCircleV(orb, 40.5f, theme::lighten(core, 0.45f));
+    DrawCircleGradient(Vector2{orb.x, orb.y - 8.0f}, 37.0f, theme::lighten(core, 0.2f), theme::darken(core, 0.45f));
+    if (charged) {
+        // Slow swirl inside the orb.
+        for (int i = 0; i < 3; ++i) {
+            const float a = time_ * 0.9f + static_cast<float>(i) * 2.1f;
+            DrawCircleV(Vector2{orb.x + std::cos(a) * 17.0f, orb.y + std::sin(a) * 15.0f}, 9.0f, Fade(WHITE, 0.10f));
+        }
+    }
+    DrawEllipse(static_cast<int>(orb.x - 9.0f), static_cast<int>(orb.y - 21.0f), 17.0f, 8.0f, Fade(WHITE, 0.32f));
+    draw::textShadowed(res_, FontRole::Heading,
+                       std::to_string(player.currentEnergy()) + "/" + std::to_string(player.maxEnergy()),
+                       Vector2{orb.x, orb.y + 1.0f}, WHITE);
 }
 
 void BattleHUDRenderer::drawEndTurn() const {
-    Button button(app::text::kEndTurn, battle_.layout().endTurnButton(), ButtonStyle::Primary);
-    button.setEnabled(!battle_.inputLocked());
-    app::InputSnapshot hover;
-    hover.mouse = mouse_;
-    button.handle(hover);
-    button.draw(res_);
-}
-
-void BattleHUDRenderer::drawHand() const {
     const core::CombatEngine& engine = battle_.engine();
-    const core::DeckManager& deck = engine.deck();
-    const auto& input = battle_.input();
-    const app::BattleLayout& layout = battle_.layout();
-    const std::size_t handSize = deck.size(core::Pile::Hand);
-    const auto active = input.activeCard();
-    const bool dragging = input.mode() == app::BattleInputController::Mode::DraggingCard;
-
-    std::optional<std::size_t> hovered;
-    if (input.mode() == app::BattleInputController::Mode::Idle && !battle_.inputLocked()) {
-        for (std::size_t i = handSize; i-- > 0;) {
-            if (layout.handCard(i, handSize).contains(mouse_)) {
-                hovered = i;
-                break;
-            }
+    const app::Rect r = battle_.layout().endTurnButton();
+    const bool enabled = !battle_.inputLocked();
+    const bool hot = enabled && r.contains(mouse_);
+    bool anyPlayable = false;
+    for (std::size_t i = 0; i < engine.deck().size(core::Pile::Hand) && !anyPlayable; ++i) {
+        anyPlayable = engine.canPlay(i);
+    }
+    draw::PanelStyle style;
+    style.radius = 14.0f;
+    style.borderWidth = 2.5f;
+    if (enabled) {
+        const Color base = hot ? Color{250, 190, 80, 255} : Color{214, 150, 52, 255};
+        style.top = theme::lighten(base, 0.25f);
+        style.bottom = theme::darken(base, 0.32f);
+        style.border = Color{255, 232, 160, 255};
+        if (!anyPlayable) {
+            // Nothing left to play: the button calls for attention.
+            const float pulse = 0.5f + 0.5f * std::sin(time_ * 5.0f);
+            draw::glow(r, 14.0f, Fade(theme::gold, 0.55f + 0.45f * pulse), 8.0f + 8.0f * pulse);
         }
+    } else {
+        style.top = Color{58, 54, 70, 255};
+        style.bottom = Color{36, 34, 46, 255};
+        style.border = Color{86, 82, 100, 255};
     }
-    for (std::size_t i = 0; i < handSize; ++i) {
-        if ((dragging && active == i) || hovered == i) {
-            continue;  // drawn on top below
-        }
-        app::Rect r = layout.handCard(i, handSize);
-        if (active == i) {
-            r.y -= 30.0f;
-        }
-        CardWidget card(deck.cardAt(core::Pile::Hand, i), r, engine.canPlay(i));
-        card.setHighlighted(active == i);
-        card.draw(res_);
-        draw::textCentered(res_, FontRole::Small, std::to_string(i + 1),
-                           Vector2{r.x + r.width / 2.0f, r.y + r.height + 9.0f}, theme::textDim);
+    draw::panel(r, style);
+    const std::string label = enemyActing() ? app::text::kEnemyTurn : app::text::kEndTurn;
+    const Vector2 c{r.x + r.width / 2.0f - 10.0f, r.y + r.height / 2.0f - 1.0f};
+    if (enabled) {
+        draw::textCentered(res_, FontRole::Body, label, Vector2{c.x + 1.0f, c.y + 1.0f}, Fade(WHITE, 0.35f));
+        draw::textCentered(res_, FontRole::Body, label, c, theme::ink);
+    } else {
+        draw::textCentered(res_, FontRole::Body, label, c, theme::textDim);
     }
-    if (hovered) {
-        const app::Rect base = layout.handCard(*hovered, handSize);
-        const float w = base.width * 1.35f;
-        const float h = base.height * 1.35f;
-        const app::Rect big{base.x + base.width / 2.0f - w / 2.0f, app::kScreenHeight - h - 8.0f, w, h};
-        CardWidget card(deck.cardAt(core::Pile::Hand, *hovered), big, engine.canPlay(*hovered));
-        card.draw(res_);
-    }
-    if (dragging && active && *active < handSize) {
-        const app::Vec2 p = input.dragPos();
-        const app::Rect r{p.x - layout.kCardWidth / 2.0f, p.y - layout.kCardHeight / 2.0f, layout.kCardWidth,
-                          layout.kCardHeight};
-        CardWidget card(deck.cardAt(core::Pile::Hand, *active), r, engine.canPlay(*active));
-        card.setHighlighted(true);
-        card.draw(res_);
-    }
+    const Vector2 key{r.x + r.width - 22.0f, r.y + r.height / 2.0f};
+    DrawCircleV(key, 12.0f, Fade(theme::ink, enabled ? 0.75f : 0.4f));
+    draw::textCentered(res_, FontRole::Small, "E", Vector2{key.x, key.y - 1.0f}, enabled ? theme::gold : theme::textDim);
 }
 
 void BattleHUDRenderer::drawDragGuide() const {
     const auto& input = battle_.input();
     const core::DeckManager& deck = battle_.engine().deck();
     const auto active = input.activeCard();
-    const bool cardMode = (input.mode() == app::BattleInputController::Mode::DraggingCard ||
-                           input.mode() == app::BattleInputController::Mode::CardSelected) &&
-                          active && *active < deck.size(core::Pile::Hand);
+    const bool cardMode = (input.mode() == Mode::DraggingCard || input.mode() == Mode::CardSelected) && active &&
+                          *active < deck.size(core::Pile::Hand);
     if (cardMode && !deck.cardAt(core::Pile::Hand, *active).requiresTarget()) {
         const float y = battle_.layout().playLineY();
-        for (float x = 0.0f; x < app::kScreenWidth; x += 28.0f) {
-            DrawLineEx(Vector2{x, y}, Vector2{x + 14.0f, y}, 2.0f, Fade(theme::gold, 0.6f));
+        const bool armed = input.mode() == Mode::DraggingCard && input.dragPos().y < y;
+        const Color color = armed ? theme::good : theme::gold;
+        DrawRectangleGradientV(0, static_cast<int>(y) - 70, static_cast<int>(app::kScreenWidth), 70, Fade(color, 0.0f),
+                               Fade(color, armed ? 0.22f : 0.10f));
+        for (float x = 6.0f; x < app::kScreenWidth; x += 30.0f) {
+            DrawLineEx(Vector2{x, y}, Vector2{x + 16.0f, y}, 2.0f, Fade(color, 0.75f));
         }
-        draw::textCentered(res_, FontRole::Small,
-                           input.mode() == app::BattleInputController::Mode::CardSelected
-                               ? "Nhấn Enter để dùng thẻ"
-                               : "Thả phía trên đường này để dùng thẻ",
-                           Vector2{app::kScreenWidth / 2.0f, y - 14.0f}, theme::gold);
+        const char* hint = input.mode() == Mode::CardSelected ? "Nhấn Enter để dùng thẻ"
+                                                               : (armed ? "Thả ra để dùng thẻ" : "Kéo lên trên đường này để dùng thẻ");
+        draw::pill(res_, FontRole::Small, hint, Vector2{app::kScreenWidth / 2.0f, kTopBarHeight + 26.0f},
+                   Color{30, 28, 42, 230}, color);
         return;
     }
-    const bool targeting = (cardMode && deck.cardAt(core::Pile::Hand, *active).requiresTarget()) ||
-                           input.mode() == app::BattleInputController::Mode::TargetingPotion;
+    const bool targeting = cardMode || input.mode() == Mode::TargetingPotion;
     if (!targeting) {
         return;
     }
     Vector2 from{120.0f, 110.0f};
     if (cardMode) {
-        const app::Rect r = battle_.layout().handCard(*active, deck.size(core::Pile::Hand));
-        from = Vector2{r.x + r.width / 2.0f, r.y};
-        if (input.mode() == app::BattleInputController::Mode::DraggingCard) {
-            from = Vector2{input.dragPos().x, input.dragPos().y - battle_.layout().kCardHeight / 2.0f};
+        if (const auto top = hand_.activeCardTop()) {
+            from = *top;
         }
     } else if (const auto slot = input.targetingPotion()) {
         const app::Rect r = battle_.layout().potionSlot(*slot);
         from = Vector2{r.x + r.width / 2.0f, r.y + r.height};
     }
+    // Curved arrow made of growing beads, StS-style; red once it points at an enemy.
+    const bool locked = input.hoveredEnemy().has_value();
+    const Color color = locked ? Color{255, 96, 80, 255} : Color{236, 222, 190, 255};
     const Vector2 to{mouse_.x, mouse_.y};
-    const Vector2 control{(from.x + to.x) / 2.0f, std::min(from.y, to.y) - 120.0f};
-    DrawSplineSegmentBezierQuadratic(from, control, to, 5.0f, Fade(theme::gold, 0.8f));
-    DrawCircleV(to, 9.0f, theme::gold);
-    draw::textCentered(res_, FontRole::Small, "Chọn mục tiêu (chuột phải / ESC để hủy)",
-                       Vector2{app::kScreenWidth / 2.0f, 440.0f}, theme::gold);
+    const float span = std::hypot(to.x - from.x, to.y - from.y);
+    const Vector2 control{from.x + (to.x - from.x) * 0.2f,
+                          std::max(kTopBarHeight + 14.0f, std::min(from.y, to.y) - std::min(140.0f, span * 0.45f))};
+    const auto pointAt = [&](float t) {
+        const float u = 1.0f - t;
+        return Vector2{u * u * from.x + 2.0f * u * t * control.x + t * t * to.x,
+                       u * u * from.y + 2.0f * u * t * control.y + t * t * to.y};
+    };
+    const int beads = std::clamp(static_cast<int>(span / 20.0f), 10, 44);  // even spacing whatever the distance
+    for (int i = 0; i < beads; ++i) {
+        const float t = (static_cast<float>(i) + std::fmod(time_ * 1.6f, 1.0f)) / static_cast<float>(beads);
+        const Vector2 p = pointAt(t * 0.94f);
+        const float radius = 3.5f + 6.0f * t;
+        DrawCircleV(p, radius + 2.0f, Fade(theme::ink, 0.7f));
+        DrawCircleV(p, radius, Fade(color, 0.55f + 0.45f * t));
+    }
+    // Arrowhead along the curve's end direction (both windings, so face culling cannot hide it).
+    const Vector2 before = pointAt(0.9f);
+    const float length = std::max(1.0f, std::hypot(to.x - before.x, to.y - before.y));
+    const Vector2 dir{(to.x - before.x) / length, (to.y - before.y) / length};
+    const Vector2 side{-dir.y, dir.x};
+    const auto head = [&](float tipAhead, float back, float halfWidth, Color fill) {
+        const Vector2 tip{to.x + dir.x * tipAhead, to.y + dir.y * tipAhead};
+        const Vector2 left{to.x - dir.x * back + side.x * halfWidth, to.y - dir.y * back + side.y * halfWidth};
+        const Vector2 right{to.x - dir.x * back - side.x * halfWidth, to.y - dir.y * back - side.y * halfWidth};
+        DrawTriangle(tip, left, right, fill);
+        DrawTriangle(tip, right, left, fill);
+    };
+    head(14.0f, 22.0f, 20.0f, theme::ink);
+    head(9.0f, 19.0f, 15.0f, color);
+    if (!locked) {
+        draw::pill(res_, FontRole::Small, "Chọn mục tiêu  ·  chuột phải / ESC để hủy",
+                   Vector2{app::kScreenWidth / 2.0f, kTopBarHeight + 26.0f}, Color{30, 28, 42, 230}, theme::gold);
+    }
 }
 
-void BattleHUDRenderer::drawAnimation() const {
+void BattleHUDRenderer::drawBanner() const {
     const auto& queue = battle_.hudView().queue();
     const auto* event = queue.current();
-    if (event == nullptr) {
+    if (event == nullptr || (event->kind != Kind::TurnStarted && event->kind != Kind::BossPhase && event->kind != Kind::BattleEnded)) {
         return;
     }
-    const float t = queue.progress();
-    const Vector2 anchor = anchorFor(event->side, event->enemyIndex);
-    const Vector2 rise{anchor.x, anchor.y - 50.0f * t};
-    const float alpha = 1.0f - t * t;
-    switch (event->kind) {
-        case Kind::Damage:
-            draw::textCentered(res_, FontRole::Title, "-" + std::to_string(event->amount), rise, Fade(theme::bad, alpha));
-            return;
-        case Kind::Heal:
-            draw::textCentered(res_, FontRole::Title, "+" + std::to_string(event->amount), rise,
-                               Fade(theme::good, alpha));
-            return;
-        case Kind::Block:
-            draw::textCentered(res_, FontRole::Heading,
-                               std::string(app::text::kBlock) + " " + std::to_string(event->amount), rise,
-                               Fade(theme::block, alpha));
-            return;
-        case Kind::DeckReshuffled: {  // toast rising from the draw pile, whose counter has just refilled
-            const app::Rect pile = battle_.layout().drawPile();
-            draw::textCentered(res_, FontRole::Heading, app::text::kDeckReshuffled,
-                               Vector2{pile.x + pile.width / 2.0f + 90.0f, pile.y - 20.0f - 30.0f * t},
-                               Fade(theme::gold, alpha));
-            return;
-        }
-        case Kind::TurnStarted:
-        case Kind::BossPhase:
-        case Kind::BattleEnded: {
-            std::string banner;
-            Color color = theme::gold;
-            if (event->kind == Kind::TurnStarted) {
-                banner = event->side == core::Side::Player ? app::text::kPlayerTurn : app::text::kEnemyTurn;
-                color = event->side == core::Side::Player ? theme::gold : theme::bad;
-            } else if (event->kind == Kind::BossPhase) {
-                banner = app::text::kBossPhase;
-                color = theme::bad;
-            } else {
-                const bool won = battle_.hudView().ended() == core::BattleOutcome::Victory;
-                banner = won ? app::text::kVictory : app::text::kDefeat;
-                color = won ? theme::gold : theme::bad;
-            }
-            const float a = t < 0.2f ? t / 0.2f : (t > 0.8f ? (1.0f - t) / 0.2f : 1.0f);
-            DrawRectangle(0, 270, static_cast<int>(app::kScreenWidth), 90, Fade(BLACK, 0.6f * a));
-            draw::textCentered(res_, FontRole::Title, banner, Vector2{app::kScreenWidth / 2.0f, 315.0f}, Fade(color, a));
-            return;
-        }
-        case Kind::CardPlayed:
-        case Kind::PotionUsed:
-        case Kind::Status:
-        case Kind::EnemyDefeated:
-            return;
+    std::string title;
+    std::string subtitle;
+    Color color = theme::gold;
+    if (event->kind == Kind::TurnStarted) {
+        const bool mine = event->side == core::Side::Player;
+        title = mine ? app::text::kPlayerTurn : app::text::kEnemyTurn;
+        subtitle = "Lượt " + std::to_string(event->amount);
+        color = mine ? theme::gold : theme::bad;
+    } else if (event->kind == Kind::BossPhase) {
+        title = app::text::kBossPhase;
+        subtitle = app::text::kBossPhase2;
+        color = theme::bad;
+    } else {
+        const bool won = battle_.hudView().ended() == core::BattleOutcome::Victory;
+        title = won ? app::text::kVictory : app::text::kDefeat;
+        color = won ? theme::gold : theme::bad;
     }
+    // Slides in from the left, rests, leaves to the right.
+    const float t = queue.progress();
+    const float in = ease::outCubic(ease::clamp01(t / 0.22f));
+    const float out = ease::inQuad(ease::clamp01((t - 0.8f) / 0.2f));
+    const float alpha = in * (1.0f - out);
+    const float x = app::kScreenWidth / 2.0f - (1.0f - in) * 360.0f + out * 360.0f;
+    const int w = static_cast<int>(app::kScreenWidth);
+    const int half = w / 2;
+    const Color band = Fade(theme::ink, 0.78f * alpha);
+    const Color clear = Fade(theme::ink, 0.0f);
+    DrawRectangleGradientH(0, 262, half, 104, clear, band);
+    DrawRectangleGradientH(half, 262, half, 104, band, clear);
+    DrawRectangleGradientH(0, 262, half, 2, Fade(color, 0.0f), Fade(color, alpha));
+    DrawRectangleGradientH(half, 262, half, 2, Fade(color, alpha), Fade(color, 0.0f));
+    DrawRectangleGradientH(0, 364, half, 2, Fade(color, 0.0f), Fade(color, alpha));
+    DrawRectangleGradientH(half, 364, half, 2, Fade(color, alpha), Fade(color, 0.0f));
+    draw::textShadowed(res_, FontRole::Title, title, Vector2{x, subtitle.empty() ? 314.0f : 304.0f}, Fade(color, alpha));
+    if (!subtitle.empty()) {
+        draw::textCentered(res_, FontRole::Small, subtitle, Vector2{x, 346.0f}, Fade(theme::parchment, alpha));
+    }
+}
+
+bool BattleHUDRenderer::relicTooltip() const {
+    const core::Player& player = battle_.engine().player();
+    for (std::size_t i = 0; i < player.relicCount(); ++i) {
+        const Vector2 c = relicCenter(i);
+        if (CheckCollisionPointCircle(draw::rl(mouse_), c, kRelicRadius + 2.0f)) {
+            const core::Relic& relic = player.relicAt(i);
+            draw::tooltip(res_, relic.name(), content_.relic(relic.id()).description(), mouse_);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool BattleHUDRenderer::potionTooltip() const {
+    const core::CombatEngine& engine = battle_.engine();
+    for (int s = 0; s < engine.player().potionSlots(); ++s) {
+        const auto slot = static_cast<std::size_t>(s);
+        const core::Potion* potion = engine.player().potionAt(slot);
+        if (potion == nullptr || !battle_.layout().potionSlot(slot).contains(mouse_)) {
+            continue;
+        }
+        std::string body;
+        if (const core::PotionDefinition* definition = battle_.potionDefinition(slot)) {
+            body = definition->description();
+        }
+        if (engine.canUsePotions()) {
+            body += std::string(body.empty() ? "" : "\n") + (potion->targeting() == core::Targeting::SingleEnemy
+                                                                  ? app::text::kPotionTargetHint
+                                                                  : app::text::kPotionUseHint);
+        }
+        draw::tooltip(res_, potion->name(), body, mouse_, potionTint(potion->id()));
+        return true;
+    }
+    return false;
+}
+
+bool BattleHUDRenderer::intentTooltip() const {
+    const core::CombatEngine& engine = battle_.engine();
+    if (enemyActing()) {
+        return false;
+    }
+    for (std::size_t i = 0; i < engine.enemyCount(); ++i) {
+        if (!engine.enemy(i).isAlive() || !intentBox(i).contains(mouse_)) {
+            continue;
+        }
+        const core::Intent& intent = engine.enemy(i).nextIntent();
+        std::string body;
+        const auto line = [&body](const std::string& text) { body += (body.empty() ? "" : "\n") + text; };
+        if (intent.hasAttack()) {
+            // The number comes from the engine (Strength, Weak, Vulnerable already applied).
+            line("Gây " + std::to_string(engine.previewIntentDamage(i)) + " sát thương" +
+                 (intent.hits() > 1 ? " × " + std::to_string(intent.hits()) + " đòn." : "."));
+        }
+        if (intent.block() > 0) {
+            line("Nhận " + std::to_string(intent.block()) + " Giáp.");
+        }
+        for (const core::StatusGrant& grant : intent.statuses()) {
+            const std::string what = std::to_string(grant.stacks()) + " " + app::text::of(grant.type());
+            line(grant.onSelf() ? "Tự nhận " + what + "." : "Gây " + what + " lên bạn.");
+        }
+        if (body.empty()) {
+            body = "Chưa rõ kẻ địch sẽ làm gì.";
+        }
+        draw::tooltip(res_, "Ý định: " + app::text::of(intent.type()), body, mouse_);
+        return true;
+    }
+    return false;
+}
+
+bool BattleHUDRenderer::statusTooltip() const {
+    const core::CombatEngine& engine = battle_.engine();
+    const auto tipAt = [&](core::Side side, std::size_t enemyIndex, const app::Rect& box) {
+        const auto statuses = battle_.hudView().shownStatuses(side, enemyIndex);
+        for (std::size_t i = 0; i < statuses.size(); ++i) {
+            if (!CombatantView::statusBadge(box, i, statuses.size()).contains(mouse_)) {
+                continue;
+            }
+            std::string body;
+            switch (statuses[i].type) {
+                case core::StatusType::Strength:
+                    body = app::text::strengthTip(statuses[i].stacks);
+                    break;
+                case core::StatusType::Weak:
+                    body = app::text::weakTip(engine.rules().weakMultiplier());
+                    break;
+                case core::StatusType::Vulnerable:
+                    body = app::text::vulnerableTip(engine.rules().vulnerableMultiplier());
+                    break;
+            }
+            draw::tooltip(res_, app::text::of(statuses[i].type) + " " + std::to_string(statuses[i].stacks), body, mouse_,
+                          theme::status(statuses[i].type));
+            return true;
+        }
+        return false;
+    };
+    if (tipAt(core::Side::Player, 0, battle_.layout().player())) {
+        return true;
+    }
+    for (std::size_t i = 0; i < engine.enemyCount(); ++i) {
+        if (engine.enemy(i).isAlive() && tipAt(core::Side::Enemy, i, battle_.layout().enemy(i, engine.enemyCount()))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool BattleHUDRenderer::pileTooltip() const {
+    const core::DeckManager& deck = battle_.engine().deck();
+    const app::BattleLayout& layout = battle_.layout();
+    const std::array<std::tuple<app::Rect, core::Pile, const char*>, 3> piles{{
+        {layout.drawPile(), core::Pile::Draw, app::text::kDrawPile},
+        {layout.discardPile(), core::Pile::Discard, app::text::kDiscardPile},
+        {layout.exhaustPile(), core::Pile::Exhaust, app::text::kExhaustPile},
+    }};
+    for (const auto& [rect, pile, title] : piles) {
+        if (rect.contains(mouse_)) {
+            draw::tooltip(res_, std::string(title) + " (" + std::to_string(deck.size(pile)) + ")", pileSummary(deck, pile),
+                          mouse_);
+            return true;
+        }
+    }
+    const app::Vec2 orb = layout.energyOrb();
+    if (CheckCollisionPointCircle(draw::rl(mouse_), Vector2{orb.x, orb.y}, 42.0f)) {
+        draw::tooltip(res_, app::text::kEnergy, "Dùng để đánh thẻ. Hồi đầy vào đầu mỗi lượt của bạn.", mouse_, theme::energy);
+        return true;
+    }
+    return false;
 }
 
 void BattleHUDRenderer::drawTooltip() const {
-    const core::CombatEngine& engine = battle_.engine();
-    // Status explanations (spec term in parentheses) for the chips shown when the pointer is over a combatant.
-    auto tipFor = [&](core::Side side, std::size_t enemyIndex, const app::Rect& r) -> std::string {
-        if (!r.contains(mouse_)) {
-            return {};
-        }
-        std::string tip;
-        for (const app::VisualEventQueue::StatusChip& status : battle_.hudView().shownStatuses(side, enemyIndex)) {
-            tip += tip.empty() ? "" : "\n";
-            switch (status.type) {
-                case core::StatusType::Strength:
-                    tip += app::text::strengthTip(status.stacks);
-                    break;
-                case core::StatusType::Weak:
-                    tip += app::text::weakTip(engine.rules().weakMultiplier());
-                    break;
-                case core::StatusType::Vulnerable:
-                    tip += app::text::vulnerableTip(engine.rules().vulnerableMultiplier());
-                    break;
-            }
-        }
-        return tip;
-    };
-    std::string tip = tipFor(core::Side::Player, 0, battle_.layout().player());
-    for (std::size_t i = 0; i < engine.enemyCount() && tip.empty(); ++i) {
-        if (engine.enemy(i).isAlive()) {
-            tip = tipFor(core::Side::Enemy, i, battle_.layout().enemy(i, engine.enemyCount()));
-        }
+    if (battle_.input().mode() == Mode::DraggingCard) {
+        return;  // nothing may cover the drop target while dragging
     }
-    for (int s = 0; s < engine.player().potionSlots() && tip.empty(); ++s) {
-        const auto slot = static_cast<std::size_t>(s);
-        const core::Potion* potion = engine.player().potionAt(slot);
-        if (potion != nullptr && battle_.layout().potionSlot(slot).contains(mouse_)) {
-            tip = potion->name();
-            if (const core::PotionDefinition* definition = battle_.potionDefinition(slot)) {
-                tip += "\n" + definition->description();
-            }
-            if (engine.canUsePotions()) {
-                tip += std::string("\n") + (potion->targeting() == core::Targeting::SingleEnemy
-                                                ? app::text::kPotionTargetHint
-                                                : app::text::kPotionUseHint);
-            }
-        }
-    }
-    if (tip.empty()) {
+    if (relicTooltip() || potionTooltip() || intentTooltip() || statusTooltip()) {
         return;
     }
-    const auto lines = draw::wrapLines(res_, FontRole::Small, tip, 380.0f);
-    float width = 0.0f;
-    for (const auto& line : lines) {
-        width = std::max(width, draw::measure(res_, FontRole::Small, line).x);
-    }
-    const float height = static_cast<float>(lines.size()) * 20.0f + 16.0f;
-    const app::Rect box{std::min(mouse_.x + 16.0f, app::kScreenWidth - width - 30.0f), mouse_.y + 16.0f,
-                        width + 20.0f, height};
-    draw::panel(box, Color{20, 20, 30, 240});
-    draw::wrapped(res_, FontRole::Small, tip, app::Rect{box.x + 10.0f, box.y + 8.0f, width + 2.0f, height}, theme::text,
-                  false);
+    pileTooltip();
 }
 
 }  // namespace game::ui
