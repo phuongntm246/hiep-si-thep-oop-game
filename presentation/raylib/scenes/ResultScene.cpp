@@ -240,12 +240,21 @@ void ResultScene::drawSummary() const {
     row(1, decor::Icon::Swords, Color{230, 130, 110, 255}, app::text::kEnemiesKilled, summary.enemiesKilled());
     row(2, decor::Icon::Skull, Color{210, 130, 220, 255}, app::text::kElitesKilled, summary.elitesKilled());
 
+    // Illustration beside the score: the run's journal after a victory, the stage medallion of the tower after a
+    // defeat. Without the picture the score stays centred in the panel.
     const float scoreIn = decor::easeOutCubic(clock_.progress(1.0f, 0.4f));
     decor::divider(Vector2{stats.x + stats.width / 2.0f, stats.y + 256.0f}, 170.0f, decor::alpha(theme::gold, 0.6f * scoreIn));
-    decor::shadowText(res(), FontRole::Heading, app::text::kScore, Vector2{stats.x + stats.width / 2.0f, stats.y + 300.0f},
+    float scoreX = stats.x + stats.width / 2.0f;
+    if (const Texture2D* picture = res().art(won ? art::kJournal : art::kStageMedallion)) {
+        const float pictureIn = decor::easeOutCubic(clock_.progress(0.8f, 0.6f));
+        draw::picture(*picture, Vector2{stats.x + 118.0f, stats.y + 353.0f + (1.0f - pictureIn) * 12.0f}, 178.0f,
+                      Fade(WHITE, pictureIn));
+        scoreX = stats.x + 338.0f;
+    }
+    decor::shadowText(res(), FontRole::Heading, app::text::kScore, Vector2{scoreX, stats.y + 300.0f},
                       decor::alpha(theme::gold, scoreIn));
     decor::titleText(res(), FontRole::Title, std::to_string(counted(summary.score(), clock_.progress(1.0f, 1.2f))),
-                     Vector2{stats.x + stats.width / 2.0f, stats.y + 370.0f}, decor::alpha(Color{255, 226, 150, 255}, scoreIn),
+                     Vector2{scoreX, stats.y + 370.0f}, decor::alpha(Color{255, 226, 150, 255}, scoreIn),
                      Color{255, 160, 50, 255});
 
     const app::Rect deck{610.0f, 140.0f, 560.0f, 460.0f};

@@ -694,9 +694,10 @@ Giao diện được làm lại theo phong cách game thẻ bài thương mại,
 
 - **Tay bài xòe hình quạt** (`BattleHandView`). Lá bài bay từ chồng rút vào tay, bay ra chồng bỏ khi đánh, tan dần khi bị Tiêu hao. Lớp này chỉ quyết định *vẽ lá bài ở đâu*; lá nào đánh được vẫn do engine trả lời.
 - **Mũi tên nhắm mục tiêu** khi kéo lá bài hoặc chọn bình thuốc cần mục tiêu; kẻ địch đang được nhắm có khung đánh dấu.
-- **Hình nhân vật** (`CombatantView` và hai lớp con `HeroView`, `EnemyView`). Lớp cha lo phần chung: thanh máu có vệt "vừa mất", rung khi trúng đòn, lao tới khi đánh. Lớp con chỉ khai báo hình, màu, hướng nhìn. Đây lại là kế thừa và Template Method, lần này ở tầng vẽ.
+- **Hình nhân vật** (`CombatantView` và hai lớp con `HeroView`, `EnemyView`). Lớp cha lo phần chung: thanh máu có vệt "vừa mất", thở nhẹ, rung và lóe trắng khi trúng đòn, lao tới khi đánh. Lớp con chỉ khai báo tranh, màu, hướng nhìn; Trùm đổi sang tranh pha 2 đúng lúc sự kiện đổi pha diễn ra. Đây lại là kế thừa và Template Method, lần này ở tầng vẽ.
 - **Hiệu ứng** trong `presentation/raylib/fx/`: chuyển động kiểu lò xo (`Spring`), bộ đếm hoạt ảnh (`Tween`), hạt bụi và tia lửa (`ParticleEmitter`), số sát thương bay lên (`FloatingTextLayer`), mờ dần khi chuyển màn (`ScreenFade`). Hệ hạt có nguồn ngẫu nhiên riêng, không dùng chung với luật chơi, nên hiệu ứng không thể làm lệch kết quả trận đấu.
-- **Biểu tượng** cho lá bài, quái, Di vật, bình thuốc, ý định (thư mục `assets/icons/`). Thiếu một ảnh thì game vẽ hình thay thế, không sập.
+- **Tranh vẽ tay** cho nhân vật, sáu loại quái (Trùm có hai tranh theo pha), menu chính, bảng tổng kết, mặt sau lá bài và rương kho báu (thư mục `assets/art/`, do AI tạo riêng cho dự án; `tools/prepare_art.py` tách nền và cắt cỡ từ tranh gốc). Tranh được tra theo id nội dung, ví dụ `enemy_goblin_scout`.
+- **Biểu tượng** cho lá bài, quái, Di vật, bình thuốc, ý định (thư mục `assets/icons/`). Thiếu một tranh thì game dùng biểu tượng; thiếu cả biểu tượng thì vẽ hình thay thế, không sập.
 - **Cửa sổ đổi cỡ được và toàn màn hình (`F11`).** Mọi màn hình vẽ trên một "màn hình ảo" 1280×720; lớp `Viewport` phóng to, thu nhỏ và canh giữa vào cửa sổ thật, đồng thời đổi ngược tọa độ chuột. Vì vậy không màn hình nào phải tự tính lại bố cục.
 
 **Nguồn nhập liệu là một interface.** Vòng lặp chính không đọc chuột, phím trực tiếp mà hỏi một `IInputSource`:

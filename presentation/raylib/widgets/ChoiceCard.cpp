@@ -37,12 +37,18 @@ void ChoiceCard::draw(const ResourceCache& res) const {
     }
     decor::framedPanel(b, selected_ ? theme::gold : accent, fade);
     const float cx = b.x + b.width / 2.0f;
-    // Medallion with the option's icon.
+    // Medallion with the option's painting, or its icon.
     const Vector2 medal{cx, b.y + 78.0f};
     DrawCircleV(medal, 50.0f, decor::alpha(Color{10, 10, 18, 255}, fade));
     DrawCircleV(medal, 45.0f, decor::alpha(decor::mix(accent, Color{20, 20, 30, 255}, 0.72f), fade));
+    const Texture2D* picture = content_.artName.empty() ? nullptr : res.art(content_.artName);
+    if (picture != nullptr) {
+        draw::picture(*picture, medal, 96.0f, decor::alpha(active ? WHITE : Color{150, 150, 160, 255}, fade));
+    }
     DrawRing(medal, 45.0f, 49.0f, 0.0f, 360.0f, 40, decor::alpha(accent, fade));
-    decor::icon(res, content_.icon, medal, 26.0f, decor::alpha(accent, fade));
+    if (picture == nullptr) {
+        decor::icon(res, content_.icon, medal, 26.0f, decor::alpha(accent, fade));
+    }
 
     decor::shadowText(res, FontRole::Heading, content_.title, Vector2{cx, b.y + 158.0f},
                       decor::alpha(active ? theme::text : theme::textDim, fade));

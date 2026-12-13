@@ -95,10 +95,10 @@ void RestSiteScene::onEnter() {
 void RestSiteScene::refreshChoices() {
     rest_.setContent(ChoiceCard::Content{decor::Icon::Heart, theme::good, app::text::kRest,
                                          "Ngồi bên đống lửa, băng bó vết thương và lấy lại sức.",
-                                         "Hồi " + std::to_string(controller_.healAmount()) + " " + app::text::kHp, ""});
+                                         "Hồi " + std::to_string(controller_.healAmount()) + " " + app::text::kHp, "", ""});
     smith_.setContent(ChoiceCard::Content{decor::Icon::Hammer, theme::energy, app::text::kSmith,
                                           "Nâng cấp 1 thẻ trong bộ bài lên phiên bản +.", "Chọn thẻ để nâng cấp",
-                                          "Không còn thẻ để nâng cấp"});
+                                          "Không còn thẻ để nâng cấp", ""});
     smith_.setEnabled(controller_.canSmith());
 }
 

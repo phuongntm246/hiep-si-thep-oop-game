@@ -1,0 +1,24 @@
+Painted illustrations in assets/art/ and assets/art/figures/.
+
+AI-generated with Superdesign (model: bytedance/seedream-5.0-lite) from prompts written for this project
+("Hiep Si Thep", OOP course project MI4090), following the project's art bible. Made for this game only.
+
+The game files are cut-outs, crops and downscaled copies of the 2672x3568 originals, produced by
+tools/prepare_art.py (background removal with rembg / BiRefNet, soft-edge masks, 256-colour PNG).
+
+file -> source illustration
+figures/hero.png                   -> 01 Hiep Si Thep
+figures/enemy_slime_small.png      -> 02 Slime Nho
+figures/enemy_cultist.png          -> 03 Cultist
+figures/enemy_goblin_scout.png     -> 04 Goblin Trinh Sat (front goblin of the pair, mirrored)
+figures/enemy_poison_mage.png      -> 05 Phap Su Doc Duoc
+figures/enemy_dark_knight.png      -> 06 Hiep Si Hac Am
+figures/enemy_dark_lord.png        -> 07 Chua Te Hac Am, phase 1 (left half)
+figures/enemy_dark_lord_phase2.png -> 07 Chua Te Hac Am, phase 2 (right half)
+card_back.png                      -> 08 The bai
+relic_generic.png                  -> 09 Di vat
+potion_generic.png                 -> 10 Binh thuoc
+menu_duel_left.png                 -> 11 Combatant (left half)
+menu_duel_right.png                -> 11 Combatant (right half)
+stage_medallion.png                -> 15 StageNode
+journal.png                        -> 16 RunSession

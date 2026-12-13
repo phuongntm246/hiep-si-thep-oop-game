@@ -96,7 +96,7 @@ Rê chuột lên một trạng thái (Sức mạnh, Yếu, Dễ tổn thương),
 
 ![Trùm ở pha 2](screenshots/21-battle-boss-phase2.png)
 
-Ở tầng 10, khi máu của Trùm xuống tới ngưỡng, nó chuyển sang **pha 2 — Cuồng nộ**: nhận thêm Sức mạnh và đổi bộ chiêu. Game hiện banner báo.
+Ở tầng 10, khi máu của Trùm xuống tới ngưỡng, nó chuyển sang **pha 2 — Cuồng nộ**: nhận thêm Sức mạnh và đổi bộ chiêu. Game hiện banner báo, hình Trùm đổi sang dạng bốc lửa và có hào quang đỏ.
 
 Khi game đang diễn hoạt cảnh (số sát thương, banner lượt, Trùm đổi pha), thao tác tạm bị khóa. Muốn nhanh hơn, tăng tốc độ hoạt ảnh trong *Cài đặt*.
 

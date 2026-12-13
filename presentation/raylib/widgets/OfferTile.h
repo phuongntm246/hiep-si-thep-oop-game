@@ -30,6 +30,7 @@ public:
         decor::Icon icon = decor::Icon::Relic;
         const core::Card* card = nullptr;  // non-owning preview of a card offer; null for other goods
         std::string iconName;              // the item's own icon asset; empty = the generic `icon`
+        std::string artName;               // painted picture for an item without its own icon; empty = icon
     };
 
     OfferTile(Content content, const app::Rect& bounds);

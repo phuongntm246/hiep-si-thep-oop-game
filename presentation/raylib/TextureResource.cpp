@@ -8,11 +8,15 @@
 
 namespace game::ui {
 
-TextureResource::TextureResource(const std::filesystem::path& png) {
+TextureResource::TextureResource(const std::filesystem::path& png, Fill fill) {
     const std::vector<unsigned char> bytes = readFileBytes(png);
     Image image = LoadImageFromMemory(".png", bytes.data(), static_cast<int>(bytes.size()));
     if (image.data == nullptr) {
         throw std::runtime_error("cannot decode image " + png.filename().string());
+    }
+    if (fill == Fill::Silhouette) {
+        ImageFormat(&image, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+        ImageColorBrightness(&image, 255);  // every channel saturates to white; alpha is kept
     }
     texture_ = LoadTextureFromImage(image);
     UnloadImage(image);

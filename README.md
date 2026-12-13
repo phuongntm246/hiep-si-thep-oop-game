@@ -34,7 +34,8 @@ Tài liệu kèm theo:
 
 Giao diện:
 - Tay bài xòe hình quạt, mũi tên nhắm mục tiêu khi kéo bài, số sát thương bay lên, hiệu ứng hạt, chuyển màn mờ dần.
-- Biểu tượng riêng cho từng lá bài, kẻ địch, Di vật, bình thuốc và ý định.
+- Tranh vẽ tay (dark fantasy) cho nhân vật và từng kẻ địch trong trận (Boss đổi tranh khi sang pha 2), tranh minh họa ở menu chính, bản đồ, bảng tổng kết, mặt sau lá bài và rương kho báu.
+- Biểu tượng riêng cho từng lá bài, kẻ địch, Di vật, bình thuốc và ý định (cũng là hình dự phòng khi thiếu tệp tranh).
 - Cửa sổ đổi cỡ được (hình tự co giãn, giữ tỉ lệ 16:9), `F11` bật/tắt toàn màn hình, `F12` chụp màn hình.
 - Chế độ kịch bản `oop_game.exe --script <tệp> [--seed N]`: phát lại một chuỗi thao tác, dùng để chụp ảnh và kiểm tra giao diện mà không cần điều khiển chuột thật (xem mục 4).
 
@@ -142,10 +143,11 @@ OOP Game/
 │  └─ raylib/               game::ui: GameApp, SceneLoader, IInputSource (chuột/phím thật hoặc kịch bản), scenes/, widgets/,
 │                           fx/ (hiệu ứng), RAII cho font/âm thanh/ảnh -> oop_game.exe
 ├─ data/                    cards, enemies, relics, potions, stages, config, settings.default (.json)
-├─ assets/                  fonts/ (Be Vietnam Pro + OFL), sfx/ (.wav CC0), icons/ (game-icons.net, CC BY 3.0)
+├─ assets/                  fonts/ (Be Vietnam Pro + OFL), sfx/ (.wav CC0), icons/ (game-icons.net, CC BY 3.0),
+│                           art/ (tranh vẽ do AI tạo cho dự án, xem art/LICENSE.txt)
 ├─ tests/                   core/ run/ infra/ app/ acceptance/ + fixtures/ + support/ (doctest)
 ├─ tools/                   balance_sim/ (bot tự chơi), gen_uml.py (sơ đồ lớp), gen_sfx.py (âm thanh), fetch_icons.py (biểu tượng),
-│                           shots/ (kịch bản chụp ảnh), README-script.md
+│                           prepare_art.py (cắt tranh gốc thành assets/art), shots/ (kịch bản chụp ảnh), README-script.md
 ├─ third_party/             nlohmann/json.hpp, doctest/doctest.h (kèm giấy phép)
 └─ docs/                    BAO-CAO, HUONG-DAN-SU-DUNG (.md + .docx), TEST-MATRIX.md, OOP-MAPPING.md, uml/, screenshots/
 ```
@@ -263,4 +265,5 @@ Chiều phụ thuộc: `presentation/raylib` → `presentation/app` → `infrast
 | doctest 2.5.3 | MIT | `third_party/doctest/LICENSE.txt` |
 | Be Vietnam Pro (font) | SIL Open Font License 1.1 | `assets/fonts/OFL.txt` |
 | Biểu tượng `assets/icons/*.png` | CC BY 3.0, lấy từ [game-icons.net](https://game-icons.net) (tác giả: Lorc, Delapouite và những người khác; danh sách từng biểu tượng kèm tác giả trong tệp giấy phép), đã đổi cỡ và đổi tên | `assets/icons/LICENSE.txt` |
+| Tranh vẽ `assets/art/**/*.png` | Do AI tạo bằng Superdesign (mô hình bytedance/seedream-5.0-lite), làm riêng cho dự án này; tách nền và cắt cỡ bằng `tools/prepare_art.py` | `assets/art/LICENSE.txt` |
 | Âm thanh `assets/sfx/*.wav` | CC0 1.0 (tự tổng hợp bằng `tools/gen_sfx.py`) | `assets/sfx/LICENSE.txt` |

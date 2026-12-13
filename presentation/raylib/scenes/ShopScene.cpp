@@ -30,14 +30,17 @@ struct KindStyle {
     Color color;
     decor::Icon icon;
     std::string (*iconFor)(const ResourceCache&, const std::string&);  // the item's own icon asset, if the kind has one
+    std::string (*artFor)(const ResourceCache&, const std::string&);   // generic painting when that icon is missing
 };
 
 // Pure presentation of the offer's display category; what an offer does lives in the offer itself.
 // Exhaustive switch: with -Werror=switch a new ItemKind does not build until it has a style here.
 const KindStyle& styleOf(core::ItemKind kind) {
-    static constexpr KindStyle kCard{"Thẻ bài", Color{214, 110, 90, 255}, decor::Icon::Card, nullptr};
-    static constexpr KindStyle kPotion{app::text::kPotions, Color{110, 200, 120, 255}, decor::Icon::Potion, &icons::potion};
-    static constexpr KindStyle kRelic{app::text::kRelic, Color{180, 136, 246, 255}, decor::Icon::Relic, &icons::relic};
+    static constexpr KindStyle kCard{"Thẻ bài", Color{214, 110, 90, 255}, decor::Icon::Card, nullptr, nullptr};
+    static constexpr KindStyle kPotion{app::text::kPotions, Color{110, 200, 120, 255}, decor::Icon::Potion, &icons::potion,
+                                       &art::potionFor};
+    static constexpr KindStyle kRelic{app::text::kRelic, Color{180, 136, 246, 255}, decor::Icon::Relic, &icons::relic,
+                                      &art::relicFor};
     switch (kind) {
         case core::ItemKind::Card: return kCard;
         case core::ItemKind::Potion: return kPotion;
@@ -96,13 +99,14 @@ OfferTile::Content ShopScene::contentOf(std::size_t offerIndex) const {
     const KindStyle& style = styleOf(offer.kind());
     return OfferTile::Content{style.label, offer.name(), offer.description(), offer.price(), offer.isSold(), style.color,
                               controller_.canAfford(offerIndex), app::text::kSold, style.icon, previews_[offerIndex].get(),
-                              style.iconFor != nullptr ? style.iconFor(res(), offer.id()) : std::string()};
+                              style.iconFor != nullptr ? style.iconFor(res(), offer.id()) : std::string(),
+                              style.artFor != nullptr ? style.artFor(res(), offer.id()) : std::string()};
 }
 
 OfferTile::Content ShopScene::removalContent() const {
     return OfferTile::Content{"Dịch vụ (1 lần)", app::text::kRemoveCard, "Loại bỏ 1 thẻ khỏi bộ bài.",
                               controller_.removalPrice(), !controller_.removalAvailable(), theme::bad,
-                              controller_.canAffordRemoval(), app::text::kUsed, decor::Icon::Trash, nullptr, ""};
+                              controller_.canAffordRemoval(), app::text::kUsed, decor::Icon::Trash, nullptr, "", ""};
 }
 
 void ShopScene::layoutTiles() {

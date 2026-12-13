@@ -352,8 +352,9 @@ void BattleHUDRenderer::drawCombatants() const {
 }
 
 app::Rect BattleHUDRenderer::intentBox(std::size_t enemyIndex) const {
+    // Above the slot, high enough that the tallest painted figure (the boss) only reaches the intent's lower edge.
     const app::Rect box = battle_.layout().enemy(enemyIndex, battle_.engine().enemyCount());
-    return app::Rect{box.x + box.width / 2.0f - 62.0f, box.y - 60.0f, 124.0f, 50.0f};
+    return app::Rect{box.x + box.width / 2.0f - 62.0f, box.y - 70.0f, 124.0f, 50.0f};
 }
 
 void BattleHUDRenderer::drawIntent(std::size_t enemyIndex) const {
@@ -514,7 +515,7 @@ void BattleHUDRenderer::drawPilesAndEnergy() const {
     const app::BattleLayout& layout = battle_.layout();
 
     const Vector2 drawC = centerOf(layout.drawPile());
-    draw::medallion(res_, "deck", drawC, 33.0f, Color{46, 70, 128, 255}, Color{132, 164, 230, 255});
+    draw::artMedallion(res_, art::kCardBack, "deck", drawC, 33.0f, Color{46, 70, 128, 255}, Color{132, 164, 230, 255});
     countBadge(res_, Vector2{drawC.x + 26.0f, drawC.y + 22.0f}, deck.size(core::Pile::Draw));
     const Vector2 discardC = centerOf(layout.discardPile());
     draw::medallion(res_, "discard", discardC, 33.0f, Color{118, 56, 66, 255}, Color{226, 140, 140, 255});

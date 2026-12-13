@@ -18,8 +18,9 @@ enum class Sfx { Click, Card, Hit, Block, Buy, Error, Victory, Defeat };
 class ResourceCache final {
 public:
     // assetsDir = <exeDir>/assets. Fonts are required (throws std::runtime_error); sounds are loaded only
-    // when the audio device works, and a missing .wav just stays silent. Icons (assets/icons/*.png) are
-    // optional: a missing or broken file is skipped and draw::icon() falls back to a drawn glyph.
+    // when the audio device works, and a missing .wav just stays silent. Icons (assets/icons/*.png) and
+    // painted art (assets/art/*.png, assets/art/figures/*.png) are optional: a missing or broken file is
+    // skipped and every caller falls back to the icon / drawn glyph it used before.
     ResourceCache(const std::filesystem::path& assetsDir, bool audioReady);
     ResourceCache(const ResourceCache&) = delete;
     ResourceCache& operator=(const ResourceCache&) = delete;
@@ -29,11 +30,17 @@ public:
     void play(Sfx effect) const;
     // Icon by file stem (e.g. "heart", "card_strike"); nullptr if there is no such icon.
     const Texture2D* icon(const std::string& name) const;
+    // Painted illustration by file stem (e.g. "card_back", "enemy_cultist"); nullptr if there is none.
+    const Texture2D* art(const std::string& name) const;
+    // White silhouette of a battle figure (assets/art/figures only); nullptr if there is none.
+    const Texture2D* silhouette(const std::string& name) const;
 
 private:
     std::map<FontRole, FontResource> fonts_;
     std::map<Sfx, SoundResource> sounds_;
     std::map<std::string, TextureResource> icons_;
+    std::map<std::string, TextureResource> art_;
+    std::map<std::string, TextureResource> silhouettes_;
 };
 
 }  // namespace game::ui

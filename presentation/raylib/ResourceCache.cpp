@@ -41,6 +41,22 @@ constexpr std::array<SfxSpec, 8> kSounds{{
     {Sfx::Defeat, "defeat.wav"},
 }};
 
+// Every *.png of `dir` keyed by file stem. A missing folder or an unreadable file is only a missing
+// decoration: callers fall back to an icon or a drawn glyph.
+void loadTextures(const std::filesystem::path& dir, std::map<std::string, TextureResource>& into,
+                  TextureResource::Fill fill = TextureResource::Fill::Picture) {
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        if (it->path().extension() != ".png") {
+            continue;
+        }
+        try {
+            into.emplace(it->path().stem().string(), TextureResource(it->path(), fill));
+        } catch (const std::exception&) {
+        }
+    }
+}
+
 }  // namespace
 
 ResourceCache::ResourceCache(const std::filesystem::path& assetsDir, bool audioReady) {
@@ -48,17 +64,10 @@ ResourceCache::ResourceCache(const std::filesystem::path& assetsDir, bool audioR
     for (const FontSpec& spec : kFonts) {
         fonts_.emplace(spec.role, FontResource(assetsDir / "fonts" / spec.file, spec.pixels, codepoints));
     }
-    std::error_code ec;
-    for (std::filesystem::directory_iterator it(assetsDir / "icons", ec), end; !ec && it != end; it.increment(ec)) {
-        if (it->path().extension() != ".png") {
-            continue;
-        }
-        try {
-            icons_.emplace(it->path().stem().string(), TextureResource(it->path()));
-        } catch (const std::exception&) {
-            // An unreadable icon is only a missing decoration.
-        }
-    }
+    loadTextures(assetsDir / "icons", icons_);
+    loadTextures(assetsDir / "art", art_);
+    loadTextures(assetsDir / "art" / "figures", art_);
+    loadTextures(assetsDir / "art" / "figures", silhouettes_, TextureResource::Fill::Silhouette);
     if (!audioReady) {
         return;
     }
@@ -73,6 +82,16 @@ ResourceCache::ResourceCache(const std::filesystem::path& assetsDir, bool audioR
 const Texture2D* ResourceCache::icon(const std::string& name) const {
     const auto it = icons_.find(name);
     return it == icons_.end() ? nullptr : &it->second.get();
+}
+
+const Texture2D* ResourceCache::art(const std::string& name) const {
+    const auto it = art_.find(name);
+    return it == art_.end() ? nullptr : &it->second.get();
+}
+
+const Texture2D* ResourceCache::silhouette(const std::string& name) const {
+    const auto it = silhouettes_.find(name);
+    return it == silhouettes_.end() ? nullptr : &it->second.get();
 }
 
 const Font& ResourceCache::font(FontRole role) const { return fonts_.at(role).get(); }

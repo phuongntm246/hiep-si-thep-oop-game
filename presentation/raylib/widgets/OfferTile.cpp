@@ -71,8 +71,14 @@ void OfferTile::draw(const ResourceCache& res) const {
         const Vector2 medal{b.x + 44.0f, b.y + 48.0f};
         DrawCircleV(medal, 30.0f, Color{10, 10, 18, 255});
         DrawCircleV(medal, 27.0f, decor::mix(content_.accent, Color{20, 20, 30, 255}, 0.74f));
+        const Texture2D* picture = content_.artName.empty() ? nullptr : res.art(content_.artName);
+        if (picture != nullptr) {
+            draw::picture(*picture, medal, 58.0f);
+        }
         DrawRing(medal, 27.0f, 30.0f, 0.0f, 360.0f, 32, content_.accent);
-        decor::iconNamed(res, content_.iconName, content_.icon, medal, 16.0f, decor::mix(content_.accent, WHITE, 0.55f));
+        if (picture == nullptr) {
+            decor::iconNamed(res, content_.iconName, content_.icon, medal, 16.0f, decor::mix(content_.accent, WHITE, 0.55f));
+        }
         draw::text(res, FontRole::Small, content_.kind, Vector2{b.x + 84.0f, b.y + 16.0f}, theme::textDim);
         draw::wrapped(res, FontRole::Body, content_.name, app::Rect{b.x + 84.0f, b.y + 36.0f, b.width - 94.0f, 50.0f},
                       theme::text, false);

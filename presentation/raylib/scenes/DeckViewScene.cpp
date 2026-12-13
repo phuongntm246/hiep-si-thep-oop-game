@@ -83,8 +83,14 @@ void DeckViewScene::draw() const {
     if (filter_.selected() != 0) {
         heading += "  •  đang hiện " + std::to_string(grid_.size());
     }
-    decor::icon(res(), decor::Icon::Card, Vector2{kCenterX - draw::measure(res(), FontRole::Heading, heading).x / 2.0f - 26.0f, 48.0f},
-                13.0f, theme::gold);
+    const float headingLeft = kCenterX - draw::measure(res(), FontRole::Heading, heading).x / 2.0f;
+    if (const Texture2D* back = res().art(art::kCardBack)) {
+        // Two painted card backs fanned like a small deck.
+        draw::picture(*back, Vector2{headingLeft - 46.0f, 50.0f}, 54.0f, Color{150, 140, 130, 255}, -14.0f);
+        draw::picture(*back, Vector2{headingLeft - 34.0f, 49.0f}, 54.0f, WHITE, 6.0f);
+    } else {
+        decor::icon(res(), decor::Icon::Card, Vector2{headingLeft - 26.0f, 48.0f}, 13.0f, theme::gold);
+    }
     decor::shadowText(res(), FontRole::Heading, heading, Vector2{kCenterX, 48.0f}, theme::gold);
     filter_.draw(res());
     if (grid_.size() == 0) {

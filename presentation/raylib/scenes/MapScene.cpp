@@ -276,6 +276,18 @@ void MapScene::drawDestination() const {
     draw::text(res(), FontRole::Small, "Điểm đến tiếp theo — Tầng " + std::to_string(next->stageIndex) + ": " + next->typeLabel,
                Vector2{box.x + 82.0f, box.y + 12.0f}, theme::textDim);
     draw::text(res(), FontRole::Body, next->title, Vector2{box.x + 82.0f, box.y + 34.0f}, theme::text);
+    // Combat node: the painted enemies waiting there, standing in the panel between the title and the hint, lit
+    // from behind in the node's colour so the dark ones stay readable on the dark panel.
+    const std::vector<std::string>& enemies = controller_.session().node(next->stageIndex).enemyIds();
+    for (std::size_t i = 0; i < enemies.size(); ++i) {
+        if (const Texture2D* figure = res().art(art::enemy(res(), enemies[i], false))) {
+            const float offset = (static_cast<float>(i) - static_cast<float>(enemies.size() - 1) / 2.0f) * 62.0f;
+            const Vector2 at{box.x + 470.0f + offset, box.y + 35.0f};
+            draw::radialGlow(at, 40.0f, Fade(theme::lighten(nodeColor(next->type), 0.3f), 0.55f));
+            DrawEllipse(static_cast<int>(at.x), static_cast<int>(box.y + 60.0f), 24.0f, 4.0f, Fade(BLACK, 0.5f));
+            draw::picture(*figure, at, 58.0f);
+        }
+    }
     const std::string hint = "Nhấp vào nút đang phát sáng";
     draw::text(res(), FontRole::Small, hint,
                Vector2{box.x + box.width - 22.0f - draw::measure(res(), FontRole::Small, hint).x, box.y + 26.0f},

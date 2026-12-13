@@ -85,15 +85,25 @@ void MainMenuScene::draw() const {
     const float time = clock_.time();
     decor::backdrop(decor::Mood::Menu, time);
 
-    // Key art: the knight on the left faces the Dark Lord on the right (both slide in and breathe slightly).
+    // Key art: the knight on the left faces the beast on the right (both slide in and breathe slightly). The two
+    // halves of the painted duel when the art exists, the icon pair otherwise.
     const float artIn = decor::easeOutCubic(clock_.progress(0.1f, 0.9f));
     const float breath = 4.0f * std::sin(time * 1.3f);
-    decor::glow(Vector2{226.0f, 470.0f}, 250.0f, decor::alpha(Color{255, 180, 80, 255}, 0.14f * artIn));
-    draw::iconShaded(res(), icons::kHero, Vector2{226.0f - (1.0f - artIn) * 60.0f, 462.0f + breath}, 330.0f,
-                     Color{255, 226, 160, 255}, Color{150, 90, 40, 255}, 0.0f, 0.62f * artIn);
-    decor::glow(Vector2{1054.0f, 470.0f}, 250.0f, decor::alpha(Color{220, 50, 70, 255}, 0.15f * artIn));
-    draw::iconShaded(res(), icons::enemy(res(), "dark_lord"), Vector2{1054.0f + (1.0f - artIn) * 60.0f, 462.0f - breath}, 330.0f,
-                     Color{240, 110, 120, 255}, Color{90, 20, 40, 255}, 0.0f, 0.55f * artIn);
+    const Texture2D* knight = res().art(art::kDuelLeft);
+    const Texture2D* beast = res().art(art::kDuelRight);
+    if (knight != nullptr && beast != nullptr) {
+        decor::glow(Vector2{250.0f, 470.0f}, 280.0f, decor::alpha(Color{255, 150, 80, 255}, 0.12f * artIn));
+        draw::picture(*knight, Vector2{210.0f - (1.0f - artIn) * 60.0f, 420.0f + breath}, 600.0f, Fade(WHITE, artIn));
+        decor::glow(Vector2{1030.0f, 470.0f}, 280.0f, decor::alpha(Color{140, 90, 230, 255}, 0.12f * artIn));
+        draw::picture(*beast, Vector2{1070.0f + (1.0f - artIn) * 60.0f, 420.0f - breath}, 600.0f, Fade(WHITE, artIn));
+    } else {
+        decor::glow(Vector2{226.0f, 470.0f}, 250.0f, decor::alpha(Color{255, 180, 80, 255}, 0.14f * artIn));
+        draw::iconShaded(res(), icons::kHero, Vector2{226.0f - (1.0f - artIn) * 60.0f, 462.0f + breath}, 330.0f,
+                         Color{255, 226, 160, 255}, Color{150, 90, 40, 255}, 0.0f, 0.62f * artIn);
+        decor::glow(Vector2{1054.0f, 470.0f}, 250.0f, decor::alpha(Color{220, 50, 70, 255}, 0.15f * artIn));
+        draw::iconShaded(res(), icons::enemy(res(), "dark_lord"), Vector2{1054.0f + (1.0f - artIn) * 60.0f, 462.0f - breath},
+                         330.0f, Color{240, 110, 120, 255}, Color{90, 20, 40, 255}, 0.0f, 0.55f * artIn);
+    }
 
     const float titleIn = decor::easeOutCubic(clock_.progress(0.05f, 0.6f));
     const Vector2 titleAt{kCenterX, 168.0f - (1.0f - titleIn) * 24.0f};

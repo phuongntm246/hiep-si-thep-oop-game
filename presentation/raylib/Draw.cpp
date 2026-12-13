@@ -634,15 +634,40 @@ void iconShaded(const ResourceCache& res, const std::string& name, Vector2 cente
     texturedQuad(*texture, center, size, rotationDeg, Fade(top, alpha), Fade(bottom, alpha));
 }
 
-void medallion(const ResourceCache& res, const std::string& iconName, Vector2 center, float radius, Color fill,
-               Color ring, Color iconTint) {
+namespace {
+void medallionBase(Vector2 center, float radius, Color fill, Color ring) {
     DrawCircleV(Vector2{center.x, center.y + radius * 0.12f}, radius + 3.0f, Fade(BLACK, 0.45f));
     DrawCircleV(center, radius + 2.0f, theme::darken(ring, 0.55f));
     DrawCircleV(center, radius, ring);
     DrawCircleGradient(Vector2{center.x, center.y - radius * 0.25f}, radius - 2.5f, theme::lighten(fill, 0.18f),
                        theme::darken(fill, 0.25f));
+}
+}  // namespace
+
+void medallion(const ResourceCache& res, const std::string& iconName, Vector2 center, float radius, Color fill,
+               Color ring, Color iconTint) {
+    medallionBase(center, radius, fill, ring);
     icon(res, iconName, Vector2{center.x + 1.0f, center.y + 1.5f}, radius * 1.3f, Fade(theme::ink, 0.6f));
     icon(res, iconName, center, radius * 1.3f, iconTint);
+}
+
+void artMedallion(const ResourceCache& res, const std::string& artName, const std::string& iconName, Vector2 center,
+                  float radius, Color fill, Color ring) {
+    const Texture2D* texture = res.art(artName);
+    if (texture == nullptr) {
+        medallion(res, iconName, center, radius, fill, ring);
+        return;
+    }
+    medallionBase(center, radius, fill, ring);
+    const float height = radius * 1.55f;
+    picture(*texture, Vector2{center.x + 1.5f, center.y + 2.5f}, height, Fade(theme::ink, 0.55f));
+    picture(*texture, center, height);
+}
+
+void picture(const Texture2D& texture, Vector2 center, float height, Color tint, float rotationDeg) {
+    const float width = height * static_cast<float>(texture.width) / static_cast<float>(std::max(texture.height, 1));
+    DrawTexturePro(texture, Rectangle{0.0f, 0.0f, static_cast<float>(texture.width), static_cast<float>(texture.height)},
+                   Rectangle{center.x, center.y, width, height}, Vector2{width / 2.0f, height / 2.0f}, rotationDeg, tint);
 }
 
 }  // namespace draw
@@ -674,5 +699,25 @@ const char* status(core::StatusType type) {
 }
 
 }  // namespace icons
+
+namespace art {
+
+std::string enemy(const ResourceCache& res, const std::string& enemyId, bool phase2) {
+    std::string name = "enemy_" + enemyId;
+    if (phase2 && res.art(name + "_phase2") != nullptr) {
+        name += "_phase2";
+    }
+    return name;
+}
+
+std::string relicFor(const ResourceCache& res, const std::string& relicId) {
+    return res.icon("relic_" + relicId) != nullptr ? std::string() : std::string(kRelic);
+}
+
+std::string potionFor(const ResourceCache& res, const std::string& potionId) {
+    return res.icon("potion_" + potionId) != nullptr ? std::string() : std::string(kPotion);
+}
+
+}  // namespace art
 
 }  // namespace game::ui

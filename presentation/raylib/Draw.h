@@ -127,6 +127,11 @@ void iconShaded(const ResourceCache& res, const std::string& name, Vector2 cente
 // Round medallion with an icon inside (relics, map nodes, pile counters).
 void medallion(const ResourceCache& res, const std::string& iconName, Vector2 center, float radius, Color fill,
                Color ring, Color iconTint = WHITE);
+// Same medallion holding the painted picture `artName` (ResourceCache::art) instead; the icon when it is missing.
+void artMedallion(const ResourceCache& res, const std::string& artName, const std::string& iconName, Vector2 center,
+                  float radius, Color fill, Color ring);
+// Painted illustration centred on `center`, `height` px tall at its own aspect ratio, turned by `rotationDeg`.
+void picture(const Texture2D& texture, Vector2 center, float height, Color tint = WHITE, float rotationDeg = 0.0f);
 
 }  // namespace draw
 
@@ -139,5 +144,23 @@ std::string potion(const ResourceCache& res, const std::string& potionId);
 const char* status(core::StatusType type);
 inline constexpr const char* kHero = "hero";
 }  // namespace icons
+
+// Painted art names (assets/art, made by tools/prepare_art.py). Every caller checks ResourceCache::art() and keeps
+// its icon/drawn fallback when a picture is missing.
+namespace art {
+inline constexpr const char* kHero = "hero";
+inline constexpr const char* kCardBack = "card_back";
+inline constexpr const char* kDuelLeft = "menu_duel_left";
+inline constexpr const char* kDuelRight = "menu_duel_right";
+inline constexpr const char* kJournal = "journal";
+inline constexpr const char* kStageMedallion = "stage_medallion";
+inline constexpr const char* kRelic = "relic_generic";
+inline constexpr const char* kPotion = "potion_generic";
+// "enemy_<id>", or its "_phase2" picture for an enraged boss when there is one.
+std::string enemy(const ResourceCache& res, const std::string& enemyId, bool phase2);
+// The generic relic/potion painting for an item without its own icon; empty when the item has one.
+std::string relicFor(const ResourceCache& res, const std::string& relicId);
+std::string potionFor(const ResourceCache& res, const std::string& potionId);
+}  // namespace art
 
 }  // namespace game::ui

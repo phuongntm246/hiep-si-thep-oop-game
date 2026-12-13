@@ -83,12 +83,13 @@ EventScene::EventScene(app::SceneNavigator& nav, const SceneContext& ctx)
     const std::vector<std::string> labels = controller_.optionLabels();
     const std::vector<std::string> descriptions = controller_.optionDescriptions();
     for (std::size_t i = 0; i < labels.size(); ++i) {
-        // Cosmetic only: a label mentioning "Vàng" gets the coin medallion, anything else the relic gem.
+        // Cosmetic only: a label mentioning "Vàng" gets the coin medallion, anything else the painted relic (the
+        // option names no relic id, so there is no specific icon to show).
         const bool gold = labels[i].find(app::text::kGold) != std::string::npos;
         options_.emplace_back(ChoiceCard::Content{gold ? decor::Icon::Coin : decor::Icon::Relic,
                                                   gold ? theme::gold : Color{190, 150, 250, 255}, labels[i],
                                                   i < descriptions.size() ? descriptions[i] : std::string(), "Nhấp để chọn",
-                                                  "Đã bỏ qua"},
+                                                  "Đã bỏ qua", gold ? std::string() : std::string(art::kRelic)},
                               optionRect(i, labels.size()));
     }
 }

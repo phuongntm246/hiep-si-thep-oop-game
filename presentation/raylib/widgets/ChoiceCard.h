@@ -19,6 +19,7 @@ public:
         std::string body;
         std::string footer;          // highlighted line (e.g. the exact heal amount)
         std::string disabledReason;  // shown instead of the footer while disabled
+        std::string artName;         // painted picture for the medallion (ResourceCache::art); empty = `icon`
     };
 
     ChoiceCard(Content content, const app::Rect& bounds);

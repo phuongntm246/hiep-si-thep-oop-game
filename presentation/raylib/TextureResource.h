@@ -6,11 +6,15 @@
 
 namespace game::ui {
 
-// RAII, move-only owner of one GPU texture (icons). Loads through readFileBytes + LoadImageFromMemory so
-// non-ASCII install paths work; mipmapped + trilinear so an icon stays smooth at any drawn size.
+// RAII, move-only owner of one GPU texture (icons, painted art). Loads through readFileBytes +
+// LoadImageFromMemory so non-ASCII install paths work; mipmapped + trilinear so it stays smooth at any drawn size.
 class TextureResource final {
 public:
-    explicit TextureResource(const std::filesystem::path& png);  // throws std::runtime_error
+    // Picture = the PNG as it is; Silhouette = the same shape in flat white (same alpha), drawn faded on top of
+    // the picture for a hit flash without a shader.
+    enum class Fill { Picture, Silhouette };
+
+    explicit TextureResource(const std::filesystem::path& png, Fill fill = Fill::Picture);  // throws std::runtime_error
     ~TextureResource();
     TextureResource(TextureResource&& other) noexcept;
     TextureResource& operator=(TextureResource&& other) noexcept;

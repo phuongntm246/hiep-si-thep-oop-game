@@ -12,6 +12,7 @@ namespace game::ui {
 namespace {
 
 constexpr float kHitSeconds = 0.38f;
+constexpr float kFlashSeconds = 0.7f;
 constexpr float kLungeSeconds = 0.32f;
 constexpr float kTrailHoldSeconds = 0.35f;
 constexpr float kBadgeSize = 30.0f;
@@ -21,6 +22,7 @@ constexpr float kBadgeGap = 5.0f;
 
 void CombatantView::update(float dtSeconds, int shownHp) {
     hit_.update(dtSeconds);
+    flash_.update(dtSeconds);
     lunge_.update(dtSeconds);
     const float hp = static_cast<float>(shownHp);
     if (trailHp_ < 0.0f || hp >= trailHp_) {
@@ -38,6 +40,8 @@ void CombatantView::update(float dtSeconds, int shownHp) {
 }
 
 void CombatantView::hit() { hit_.start(kHitSeconds); }
+
+void CombatantView::flash() { flash_.start(kFlashSeconds); }
 
 void CombatantView::lunge() { lunge_.start(kLungeSeconds); }
 
@@ -67,25 +71,24 @@ app::Rect CombatantView::statusBadge(const app::Rect& box, std::size_t index, st
 void CombatantView::draw(const ResourceCache& res, const CombatantFrame& frame) const {
     const float size = figureSize();
     const float breath = std::sin(frame.time * 2.1f + frame.box.x * 0.01f);
-    Vector2 center = figureCenter(frame);
+    const Vector2 center = figureCenter(frame);
     const float groundY = frame.box.y + frame.box.height - 2.0f;
-    center.y += 2.5f * breath;
+    const std::string art = artName(res);
+    const Texture2D* picture = res.art(art);
+    const float shadowRadius = picture != nullptr ? size * static_cast<float>(picture->width) /
+                                                        static_cast<float>(std::max(picture->height, 1)) * 0.42f
+                                                  : size * 0.36f;
 
     drawAura(frame, center);
     if (frame.targeted) {
-        draw::radialGlow(Vector2{center.x, center.y}, size * 0.72f, Fade(theme::gold, 0.30f * frame.alpha));
+        draw::radialGlow(center, size * 0.72f, Fade(theme::gold, 0.30f * frame.alpha));
     }
-    DrawEllipse(static_cast<int>(center.x), static_cast<int>(groundY), size * (0.36f - 0.01f * breath), 11.0f,
+    DrawEllipse(static_cast<int>(center.x), static_cast<int>(groundY), shadowRadius * (1.0f - 0.03f * breath), 11.0f,
                 Fade(BLACK, 0.5f * frame.alpha));
-
-    // Illustration: rim light from the upper left, body gradient, then the hit flash on top.
-    const Color body = bodyColor();
-    const float drawn = size * (1.0f + 0.012f * breath);
-    const std::string icon = iconName(res);
-    draw::icon(res, icon, Vector2{center.x - 2.5f, center.y - 2.5f}, drawn, Fade(theme::lighten(body, 0.7f), 0.55f * frame.alpha));
-    draw::iconShaded(res, icon, center, drawn, theme::lighten(body, 0.28f), theme::darken(body, 0.42f), 0.0f, frame.alpha);
-    if (hit_.active()) {
-        draw::icon(res, icon, center, drawn, Fade(WHITE, (1.0f - hit_.t()) * frame.alpha));
+    if (picture != nullptr) {
+        drawPainted(*picture, res.silhouette(art), frame, center, breath);
+    } else {
+        drawIcon(res, frame, center, breath);
     }
     if (frame.targeted) {
         // Corner brackets around the slot.
@@ -106,6 +109,39 @@ void CombatantView::draw(const ResourceCache& res, const CombatantFrame& frame) 
     if (frame.alpha >= 0.99f) {
         drawHealth(res, frame);
         drawStatuses(res, frame);
+    }
+}
+
+void CombatantView::drawPainted(const Texture2D& picture, const Texture2D* silhouette, const CombatantFrame& frame,
+                                Vector2 center, float breath) const {
+    // Breathing stretches the figure up from its feet (they stay on the floor); a lunge leans it into the attack.
+    const float size = figureSize();
+    const float aspect = static_cast<float>(picture.width) / static_cast<float>(std::max(picture.height, 1));
+    const float height = size * (1.0f + 0.012f * breath);
+    const float width = size * aspect * (1.0f - 0.006f * breath);
+    const float lean = lunge_.active() ? facing() * 5.0f * ease::bump(lunge_.t()) : 0.0f;
+    const Rectangle source{0.0f, 0.0f, static_cast<float>(picture.width), static_cast<float>(picture.height)};
+    const Rectangle dest{center.x, center.y + size / 2.0f, width, height};
+    const Vector2 feet{width / 2.0f, height};
+    DrawTexturePro(picture, source, dest, feet, lean, Fade(WHITE, frame.alpha));
+    const float hitFlash = hit_.active() ? 0.8f * (1.0f - hit_.t()) : 0.0f;
+    const float formFlash = flash_.active() ? 1.0f - flash_.t() : 0.0f;
+    if (silhouette != nullptr && std::max(hitFlash, formFlash) > 0.0f) {
+        DrawTexturePro(*silhouette, source, dest, feet, lean, Fade(WHITE, std::max(hitFlash, formFlash) * frame.alpha));
+    }
+}
+
+void CombatantView::drawIcon(const ResourceCache& res, const CombatantFrame& frame, Vector2 center, float breath) const {
+    // Rim light from the upper left, body gradient, then the hit flash on top.
+    center.y += 2.5f * breath;
+    const Color body = bodyColor();
+    const float drawn = figureSize() * (1.0f + 0.012f * breath);
+    const std::string icon = iconName(res);
+    draw::icon(res, icon, Vector2{center.x - 2.5f, center.y - 2.5f}, drawn, Fade(theme::lighten(body, 0.7f), 0.55f * frame.alpha));
+    draw::iconShaded(res, icon, center, drawn, theme::lighten(body, 0.28f), theme::darken(body, 0.42f), 0.0f, frame.alpha);
+    const float flash = std::max(hit_.active() ? 1.0f - hit_.t() : 0.0f, flash_.active() ? 1.0f - flash_.t() : 0.0f);
+    if (flash > 0.0f) {
+        draw::icon(res, icon, center, drawn, Fade(WHITE, flash * frame.alpha));
     }
 }
 
@@ -157,7 +193,18 @@ void CombatantView::drawStatuses(const ResourceCache& res, const CombatantFrame&
     }
 }
 
+std::string HeroView::artName(const ResourceCache& /*res*/) const { return art::kHero; }
+
 std::string HeroView::iconName(const ResourceCache& /*res*/) const { return icons::kHero; }
+
+void EnemyView::setEnraged(bool enraged) {
+    if (enraged && !enraged_) {
+        flash();  // the phase-2 picture appears out of a white flash
+    }
+    enraged_ = enraged;
+}
+
+std::string EnemyView::artName(const ResourceCache& res) const { return art::enemy(res, id_, enraged_); }
 
 std::string EnemyView::iconName(const ResourceCache& res) const { return icons::enemy(res, id_); }
 
@@ -190,15 +237,23 @@ Color EnemyView::bodyColor() const {
 }
 
 float EnemyView::figureSize() const {
+    // Drawn height by content id (presentation metadata, after the art bible's size scale: slime smallest, boss
+    // tallest). The boss rises a little above its slot, under the raised intent (BattleHUDRenderer::intentBox).
+    static const std::map<std::string, float> kById{
+        {"slime_small", 150.0f}, {"goblin_scout", 172.0f}, {"cultist", 205.0f}, {"poison_mage", 210.0f},
+    };
+    if (const auto it = kById.find(id_); it != kById.end()) {
+        return it->second;
+    }
     switch (tier_) {
         case Tier::Boss:
-            return 206.0f;
+            return 250.0f;
         case Tier::Elite:
-            return 186.0f;
+            return 230.0f;
         case Tier::Normal:
             break;
     }
-    return 150.0f;
+    return 180.0f;
 }
 
 void EnemyView::drawAura(const CombatantFrame& frame, Vector2 center) const {
