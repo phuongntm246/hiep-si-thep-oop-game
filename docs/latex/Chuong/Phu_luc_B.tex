@@ -51,7 +51,7 @@ Phân công người viết và vị trí tầng là hai chuyện khác nhau. Tr
 Không. Bộ nạp ném lỗi \code{DataLoadError} có tên tệp, vị trí và lý do; \code{GameApp::run} bắt lỗi này và mở màn hình báo lỗi.
 
 \hoi{16. Dự án có bao nhiêu ca kiểm thử, và chúng chứng minh điều gì?}
-409 ca, 192.321 phép kiểm, tất cả đạt (chương \ref{chapter:Testing}). 141 ca trong \code{tests/acceptance/} mang mã yêu cầu của đặc tả trong tên, nên đối chiếu được từng mục; phần còn lại kiểm từng lớp riêng lẻ và chạy trọn một lượt chơi 10 tầng không cần cửa sổ.
+423 ca, 192.402 phép kiểm, tất cả đạt (chương \ref{chapter:Testing}). 141 ca trong \code{tests/acceptance/} mang mã yêu cầu của đặc tả trong tên, nên đối chiếu được từng mục; phần còn lại kiểm từng lớp riêng lẻ và chạy trọn một lượt chơi 10 tầng không cần cửa sổ.
 
 \hoi{17. Kiểm thử ngẫu nhiên thì làm sao tái hiện được lỗi?}
 Mọi bài ngẫu nhiên dùng seed cố định và in seed khi thất bại. Chạy lại với đúng seed đó sẽ ra đúng chuỗi lệnh đó, vì mọi nguồn ngẫu nhiên của luật chơi đều đi qua \code{IRandom}.

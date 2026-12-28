@@ -79,7 +79,7 @@ Chạy từ thư mục gốc của repo. Có hai preset là `debug` và `release
 ```powershell
 cmake --preset debug                         # cấu hình (lần đầu tải raylib)
 cmake --build --preset debug                 # build game, test, balance_sim
-build\debug\bin\game_tests.exe               # 409 test case doctest
+build\debug\bin\game_tests.exe               # 423 test case doctest
 ctest --preset debug                         # hoặc chạy test qua CTest
 build\debug\bin\oop_game.exe                 # chạy game (bản debug có cửa sổ console)
 
@@ -148,9 +148,11 @@ OOP Game/
 ├─ tests/                   core/ run/ infra/ app/ acceptance/ + fixtures/ + support/ (doctest)
 ├─ tools/                   balance_sim/ (bot tự chơi), gen_uml.py (sơ đồ lớp), gen_sfx.py (âm thanh), fetch_icons.py (biểu tượng),
 │                           prepare_art.py (cắt tranh gốc thành assets/art), make_backgrounds.py + backdrop_sources/
-│                           (dựng nền trận đấu assets/art/backdrops), shots/ (kịch bản chụp ảnh), README-script.md
+│                           (dựng nền trận đấu assets/art/backdrops), shots/ (kịch bản chụp ảnh), README-script.md,
+│                           fault_injection.py (tiêm lỗi để kiểm chứng test), callstack.gdb
 ├─ third_party/             nlohmann/json.hpp, doctest/doctest.h (kèm giấy phép)
-└─ docs/                    BAO-CAO, HUONG-DAN-SU-DUNG (.md + .docx), TEST-MATRIX.md, OOP-MAPPING.md, uml/, screenshots/
+└─ docs/                    BAO-CAO, HUONG-DAN-SU-DUNG (.md + .docx), TEST-MATRIX.md, FAULT-INJECTION.md,
+                            PLAYTEST-CHEO.md, OOP-MAPPING.md, uml/, screenshots/
 ```
 
 Chiều phụ thuộc: `presentation/raylib` → `presentation/app` → `infrastructure` → `core`. CMake ép chiều này:
@@ -189,11 +191,11 @@ Chiều phụ thuộc: `presentation/raylib` → `presentation/app` → `infrast
 
 ## 8. Kiểm thử và cân bằng
 
-- **409 test case doctest, 192.321 phép kiểm, tất cả đạt**, build không cảnh báo (`build\<preset>\bin\game_tests.exe`):
-  - `tests/core` (91 ca): sát thương, trạng thái, hiệu ứng bài, chồng bài, AI, engine.
-  - `tests/run` (53 ca): tiến trình, cửa hàng, trạm nghỉ, thưởng, kho báu.
+- **423 test case doctest, 192.402 phép kiểm, tất cả đạt**, build không cảnh báo (`build\<preset>\bin\game_tests.exe`):
+  - `tests/core` (95 ca): sát thương, trạng thái, hiệu ứng bài, chồng bài, AI, engine.
+  - `tests/run` (62 ca): tiến trình, trạng thái lượt, cửa hàng, trạm nghỉ, thưởng, kho báu.
   - `tests/infra` (56 ca): nạp JSON và các tệp lỗi trong `tests/fixtures`, factory, lưu/đọc save, settings.
-  - `tests/app` (68 ca): scene stack, controller, kéo-thả, StageFlow, chạy trọn một lượt chơi 10 tầng không cần cửa sổ, chơi ngẫu nhiên kiểm tra bất biến.
+  - `tests/app` (69 ca): scene stack, controller, kéo-thả, StageFlow, chạy trọn một lượt chơi 10 tầng không cần cửa sổ, chơi ngẫu nhiên kiểm tra bất biến.
   - `tests/acceptance` (141 ca): nghiệm thu bám từng mục của đặc tả (6 loại nút, 10 màn, 16 thực thể, từng bước và luồng ngoại lệ của UC01–UC08, giá trị biên). Tên ca bắt đầu bằng mã yêu cầu; bảng đối chiếu ở [`docs/TEST-MATRIX.md`](docs/TEST-MATRIX.md).
 - **Săn lỗi bằng chơi ngẫu nhiên** (seed cố định, tái hiện được), kiểm tra bất biến sau mỗi lệnh:
   - Bot ra lệnh hợp lệ ngẫu nhiên: 200 lượt chơi, 20.753 lệnh.
@@ -202,6 +204,9 @@ Chiều phụ thuộc: `presentation/raylib` → `presentation/app` → `infrast
   - Trận Boss hai pha từ tầng 8: 120 lượt chơi, 119 lần đổi pha.
   - 250 tệp `save.json` bị sửa ngẫu nhiên: không lần nào crash.
 - **Rà soát mã cuối cùng**: 7 lỗi được tìm và sửa, mỗi lỗi có test giữ lại (tóm tắt ở `docs/BAO-CAO.md` mục 12.1).
+- **Test độc lập từng phân hệ**: `-tc="ISO-TV1*"` và `-tc="ISO-TV2*"` thay phần của thành viên kia bằng mock/stub. Ma trận EP / BVA / State / Ngoại lệ theo thành viên: `docs/TEST-MATRIX.md` mục 11.
+- **Tiêm lỗi**: `python tools/fault_injection.py F5` cố ý phá một luật trong bản sao mã nguồn và cho thấy test bắt được (kết quả: `docs/FAULT-INJECTION.md`).
+- **Playtest chéo**: phiếu ở `docs/PLAYTEST-CHEO.md`.
 - Chạy riêng một nhóm: `game_tests.exe -tc="UC03*"`, `game_tests.exe -sf="*acceptance*"`.
 - **`balance_sim`** (`build\debug\bin\balance_sim.exe [runs=500] [firstSeed=1] [dataDir]`):
   - Một bot tham lam tự chơi trọn các lượt với dữ liệu thật, rồi in tỉ lệ thắng và tầng thường bị thua.

@@ -35,7 +35,7 @@ Nhờ cách chia này, luật chơi được kiểm thử tự động mà khôn
 
 **Không có "luật ẩn".** Mọi con số (máu quái, sát thương lá bài, giá cửa hàng…) nằm trong 7 tệp JSON ở thư mục `data/`. Thêm lá bài hay con quái mới chỉ cần sửa JSON, không cần biên dịch lại.
 
-**Chất lượng.** 409 ca kiểm thử với 192.321 phép kiểm, tất cả đạt, build không có cảnh báo. Trong đó có 141 ca nghiệm thu bám từng mục của đặc tả, và các bài "chơi ngẫu nhiên" với hàng chục nghìn lệnh để tìm lỗi mà người viết không nghĩ tới. Đợt rà soát cuối tìm và sửa 7 lỗi (mục 12.1).
+**Chất lượng.** 423 ca kiểm thử với 192.402 phép kiểm, tất cả đạt, build không có cảnh báo. Trong đó có 141 ca nghiệm thu bám từng mục của đặc tả, và các bài "chơi ngẫu nhiên" với hàng chục nghìn lệnh để tìm lỗi mà người viết không nghĩ tới. Đợt rà soát cuối tìm và sửa 7 lỗi (mục 12.1).
 
 **Chỗ đặc tả tự mâu thuẫn.** Có 13 điểm; mỗi điểm được ghi lại cùng quyết định và lý do ở mục 13. Ví dụ: Trùm pha 2 đánh 24 mỗi đòn (đòn gốc 20 + 4 Sức mạnh).
 
@@ -748,16 +748,16 @@ Trình biên dịch cũng là một lớp kiểm tra: build bật `-Wall -Wextra
 
 **Cách chạy.** `build\debug\bin\game_tests.exe` chạy toàn bộ. Thêm `-tc="UC03*"` để chỉ chạy các ca của một yêu cầu, hoặc `-sf="*acceptance*"` để chỉ chạy bộ nghiệm thu.
 
-**Kết quả lần chạy cuối (bản Debug): 409 ca kiểm thử, 192.321 phép kiểm, tất cả đạt; build không có cảnh báo nào.**
+**Kết quả lần chạy cuối (bản Debug): 423 ca kiểm thử, 192.402 phép kiểm, tất cả đạt; build không có cảnh báo nào.**
 
 | Nhóm | Số ca |
 |---|---|
-| `tests/core/` — luật chiến đấu | 91 |
-| `tests/run/` — tiến trình lượt chơi | 53 |
+| `tests/core/` — luật chiến đấu | 95 |
+| `tests/run/` — tiến trình lượt chơi | 62 |
 | `tests/infra/` — dữ liệu, factory, lưu/nạp | 56 |
-| `tests/app/` — màn hình, controller, chạy trọn lượt | 68 |
+| `tests/app/` — màn hình, controller, chạy trọn lượt | 69 |
 | `tests/acceptance/` — nghiệm thu theo đặc tả và săn lỗi | 141 |
-| **Tổng** | **409** |
+| **Tổng** | **423** |
 
 Độ sâu của các bài chơi ngẫu nhiên trong bộ nghiệm thu:
 
@@ -905,7 +905,7 @@ Không. Bộ nạp ném `DataLoadError` có tên tệp, vị trí và lý do; `G
 
 **16. Dự án có bao nhiêu ca kiểm thử, và chúng chứng minh điều gì?**
 
-409 ca, 192.321 phép kiểm, tất cả đạt (mục 12). 141 ca trong `tests/acceptance/` mang mã yêu cầu của đặc tả trong tên, nên đối chiếu được từng mục; phần còn lại kiểm từng lớp riêng lẻ và chạy trọn một lượt chơi 10 tầng không cần cửa sổ.
+423 ca, 192.402 phép kiểm, tất cả đạt (mục 12). 141 ca trong `tests/acceptance/` mang mã yêu cầu của đặc tả trong tên, nên đối chiếu được từng mục; phần còn lại kiểm từng lớp riêng lẻ và chạy trọn một lượt chơi 10 tầng không cần cửa sổ.
 
 **17. Kiểm thử ngẫu nhiên thì làm sao tái hiện được lỗi?**
 

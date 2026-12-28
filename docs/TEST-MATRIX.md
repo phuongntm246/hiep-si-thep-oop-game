@@ -341,3 +341,105 @@ Con số hiện trên ý định của quái (`CombatEngine::previewIntentDamage
 | Xóa tệp lưu khi thắng Boss và khi thua | `UC06 thắng Boss: …`; `UC06-2 thua trận: …`; các ca `LOGIC-FUZZ …` |
 | Weak ×0,75 chiều gây ra, Vulnerable ×1,5 chiều nhận vào, làm tròn xuống một lần | `LOGIC-BOUNDARY công thức sát thương: …` |
 | Trạng thái giảm lượt vào cuối lượt của chính chủ thể | `UC05-1..2 …`; `UC05-2 …`; `S4.2-M8 …` |
+
+## 11. Ma trận kỹ thuật kiểm thử theo thành viên
+
+Mỗi dòng là một luật, mỗi luật được kiểm bằng kỹ thuật ghi ở cột 2. TV1 là phần logic lõi và AI, TV2 là phần dữ liệu, màn chơi và giao diện (phân công ở `docs/BAO-CAO.md` mục 14).
+
+- **EP** (phân lớp tương đương): chia đầu vào thành các nhóm xử lý giống nhau, mỗi nhóm thử một đại diện.
+- **BVA** (giá trị biên): thử ngay tại biên và sát hai bên.
+- **State** (chuyển trạng thái, kể cả trạng thái cấm).
+- **Ngoại lệ**: đầu vào sai, tệp hỏng, thao tác lặp.
+
+### 11.1. Phần của TV1
+
+| Luật | Kỹ thuật | Các lớp / giá trị thử | Ca kiểm thử |
+|---|---|---|---|
+| Giáp chặn trước HP | EP, BVA | Đòn nhỏ hơn, bằng, lớn hơn Giáp | `TakeDamage_BlockFirst`; `TakeDamage_BlockFullyAbsorbs`; `LOGIC-BOUNDARY Giáp của quái hấp thụ trước` |
+| HP không xuống dưới 0 | BVA | Sát thương = HP − 1, = HP, > HP | `TakeDamage_HpFloorsAtZero_KilledFlag`; `LOGIC-BOUNDARY đòn chí mạng vừa đủ` |
+| Công thức sát thương | EP | Có / không Sức mạnh, Yếu, Dễ tổn thương; số âm | `Damage_StrengthAdds`; `Damage_WeakFloors`; `Damage_VulnerableMultiplies`; `Damage_NegativeClampedToZero` |
+| Boss chuyển pha | BVA, State | 76 / 75 / 74 HP; Boss đã chết | `Phased_NoSwitchAt76`; `Phased_SwitchesAtThresholdInclusive`; `Phased_DeadBossNoSwitch` |
+| Tay bài tối đa 10 | BVA | 8 + 3 lá; đúng 10 lá | `Draw_StopsAtHandLimit10_CardStaysInDraw`; `LOGIC-BOUNDARY tay bài đúng 10 lá` |
+| Rút khi chồng rút cạn | EP | Còn bài bỏ; cả hai chồng đều rỗng | `Draw_ReshufflesDiscardWhenEmpty_FlagSet`; `Draw_BothEmpty_ReturnsFewer` |
+| Lệnh ngoài lượt người chơi | State (cấm) | Lượt quái, trận đã xong | `PlayCard_DuringEnemyOrOver_Rejected` |
+| Bắt đầu trận hai lần; trận không có quái | Ngoại lệ | Ném ngoại lệ | `StartBattleTwice_Throws`; `Engine_RejectsNoEnemies` |
+| Lệnh chuyển đúng yêu cầu cho state | EP, có stub | Đánh bài, dùng thuốc, kết thúc lượt | `ISO-TV1 PlayCardCommand hands`; `ISO-TV1 UsePotionCommand and EndTurnCommand` |
+| Engine báo HUD đúng và đủ | BVA, Ngoại lệ, có mock | HP về đúng 0; chỉ số bài 5 khi tay có 0..4 | `ISO-TV1 a HUD that only listens`; `ISO-TV1 a rejected command` |
+
+### 11.2. Phần của TV2
+
+| Luật | Kỹ thuật | Các lớp / giá trị thử | Ca kiểm thử |
+|---|---|---|---|
+| Đủ năng lượng mới đánh được | BVA, có mock | Giá = năng lượng; giá = năng lượng + 1 | `ISO-TV2 PlayCard energy boundary` |
+| Chọn mục tiêu | EP, Ngoại lệ, có mock | Quái sống, đã chết, chỉ số sai, chưa chọn | `ISO-TV2 PlayCard on a dead, missing or unchosen enemy` |
+| Yêu cầu khi không phải lượt mình | State (cấm), có mock | EnemyTurn, Victory, Defeat × 3 loại yêu cầu | `ISO-TV2 forbidden states` |
+| Lượt quái dừng khi trận kết thúc | State, có mock | Quái 1 kết thúc trận thì quái 2 không đánh | `ISO-TV2 EnemyTurnState: once the battle ends` |
+| Chỉ vào được tầng hiện tại | EP, State (cấm) | Tầng khóa, đã qua, hiện tại | `Map_EnterLockedOrCompletedRejected`; `Map_OnlyCurrentStageAvailable` |
+| Mua hàng | BVA | Vàng = giá; Vàng = giá − 1 | `Shop_ExactGoldIsEnough`; `LOGIC-BOUNDARY Vàng vừa đủ` |
+| Nghỉ ngơi 30% | BVA | Đầy máu; gần đầy máu; MaxHP lẻ | `Rest_AtFullHpAllowedAndHealsZero`; `Rest_CappedAtMaxHp`; `LOGIC-BOUNDARY Nghỉ ngơi 30% với MaxHP lẻ` |
+| Thả bài trúng quái | BVA | Đúng bốn mép của khung quái | `BattleInputController hit-test boundary` |
+| Tệp lưu hỏng | EP, Ngoại lệ | Không phải JSON, thiếu trường, sai phiên bản, HP > MaxHP, Vàng âm, tầng ngoài 1..10 | `Load_InvalidJson_Corrupt`; `Load_MissingField_Corrupt`; `Load_WrongVersion_Corrupt`; `Load_HpAboveMax_Corrupt`; `Load_NegativeGold_Corrupt`; `Load_StageOutOfRange_Corrupt` |
+| Bấm hai lần trong một khung hình | Ngoại lệ, State | Chỉ qua một tầng | `ShopController leave twice completes only the shop stage`; `RewardController confirm twice` |
+
+### 11.3. Test độc lập với phần của người kia
+
+| Nhóm | Bản giả | Thay cho phần của | Lệnh chạy |
+|---|---|---|---|
+| `ISO-TV1` (4 ca) | `StubBattleState` | TV2: `PlayerTurnState`, `EnemyTurnState` | `game_tests.exe -tc="ISO-TV1*"` |
+| | `MockHud` | TV2: `BattleHUDView` | |
+| `ISO-TV2` (9 ca) | `FakeBattleStateHost` + `FakeCombatContext` | TV1: `CombatEngine` | `game_tests.exe -tc="ISO-TV2*"` |
+| | `StubEnemyAI` | TV1: các lớp AI | |
+| | `SpyEffect` | TV1: các hiệu ứng bài | |
+
+Tệp: `tests/core/CommandAndHudIsolationTests.cpp`, `tests/run/BattleStateIsolationTests.cpp`. Bố cục mỗi ca theo Arrange – Act – Assert, không cần Scene.
+
+Hai giới hạn cần biết khi trả lời câu hỏi:
+
+- `CombatEngine` sở hữu bốn state theo quan hệ hợp thành, nên hai ca dùng `MockHud` vẫn chạy qua state thật; chỉ HUD là giả. Hai ca dùng `StubBattleState` thì không chạm tới state thật.
+- Các ca `ISO-TV2` vẫn dùng `Player`, `Enemy`, `Card`, `DeckManager` thật, vì đó là đối tượng dữ liệu cụ thể, không có interface để thay.
+
+### 11.4. Test tích hợp TV1 ↔ TV2
+
+| Tương tác | Ca kiểm thử |
+|---|---|
+| Chuột (TV2) → engine (TV1) → HP quái | `BattleInputController drop on enemy plays card` |
+| Engine (TV1) → sự kiện → HUD (TV2) | `BattleHUDView queues animations for engine events and detaches` |
+| Dữ liệu JSON (TV2) → Boss đổi pha (TV1) | `Engine_BossPhaseTwo_RealData_StrengthOnceIntentReplacedEventsRaised` |
+| Thắng trận (TV1) → ghi nhận, mở màn kết quả (TV2) | `BattleController victory waits for animations, then records it and opens Result` |
+| Chơi, thoát giữa chừng, nạp lại, chơi tiếp | `FullRun_ContinueMidRunRestoresExactState`; `Save_RoundTripRestoresEverything` |
+
+### 11.5. Bug log và test hồi quy
+
+Mô tả đầy đủ ở `docs/BAO-CAO.md` mục 12.1. Cột "Phần của" xếp theo mô-đun chứa lỗi.
+
+| Lỗi | Phần của | Test hồi quy |
+|---|---|---|
+| 1. Qua tầng hai lần trong một khung hình | TV2 | `ShopController leave twice completes only the shop stage` |
+| 2. Hiệu ứng vào pha 2 không có mục tiêu | TV1 | `Phased_OnEnterEffectAimedAtEnemyHitsThePlayer` |
+| 3. Làm tròn số thực mất 1 sát thương | TV1 | `Damage_DataMultipliersDoNotLoseAPointToBinaryRounding` |
+| 4. Di vật khởi đầu trùng nhau vẫn nạp được | TV2 | `Loader_RejectsDuplicateStartingRelic` |
+| 5. Rương chỉ có lựa chọn Di vật | TV2 | `Loader_RejectsEventWithOnlyRelicOptions` |
+| 6. Lưu / nạp làm dồn ô bình thuốc | TV2 | `Save_RoundTripKeepsPotionSlots` |
+| 7. Ý định của quái báo sai sát thương | TV1 | `PreviewIntentDamage_IgnoresPlayerVulnerableOnItsLastStack` |
+
+### 11.6. Tiêm lỗi và call stack xuyên phân hệ
+
+- **Tiêm lỗi:** `python tools/fault_injection.py F5` phá một luật trong bản sao mã nguồn, build lại và cho thấy test nào đỏ. `--list` liệt kê 9 lỗi (4 của TV1, 5 của TV2). Kết quả lần chạy đủ: [FAULT-INJECTION.md](FAULT-INJECTION.md). Lần đầu build mất vài phút, nên hãy chạy trước buổi bảo vệ.
+- **Call stack:** `gdb -batch -x tools/callstack.gdb --args build/debug/bin/game_tests.exe "-tc=BattleInputController drop on enemy plays card"`. Kết quả thật, rút gọn đường dẫn:
+
+```
+#0  Combatant::takeDamage               core/src/Combatant.cpp:23                          TV1
+#1  CombatEngine::applyDamage           core/src/CombatEngine.cpp:224                      TV1
+#2  CombatEngine::dealAttackDamage      core/src/CombatEngine.cpp:149                      TV1
+#3  DamageEffect::execute               core/src/effects/DamageEffect.cpp:16               TV1
+#4  Card::play                          core/src/Card.cpp:43                               TV1
+#5  PlayerTurnState::handlePlayCard     core/src/states/PlayerTurnState.cpp:67             TV2
+#6  PlayCardCommand::execute            core/include/game/core/Commands.h:17               TV1
+#7  CombatEngine::execute               core/src/CombatEngine.cpp:103                      TV1
+#8  BattleInputController::run          presentation/app/src/BattleInputController.cpp:131 TV2
+#9  BattleInputController::playCard     presentation/app/src/BattleInputController.cpp:123 TV2
+#10 BattleInputController::handleDrag   presentation/app/src/BattleInputController.cpp:79  TV2
+#11 BattleInputController::handle       presentation/app/src/BattleInputController.cpp:24  TV2
+```
+
+- **Playtest chéo:** phiếu 16 ca ở [PLAYTEST-CHEO.md](PLAYTEST-CHEO.md), do hai thành viên tự chơi và điền.

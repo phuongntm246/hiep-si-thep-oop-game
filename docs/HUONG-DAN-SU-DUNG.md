@@ -505,7 +505,7 @@ $env:Path = "D:\tools\cmake\bin;D:\tools\ninja;D:\tools\mingw64\bin;$env:Path"
 
 cmake --preset debug                 # cấu hình; lần đầu tự tải raylib
 cmake --build --preset debug         # build game, bộ test, công cụ cân bằng
-build\debug\bin\game_tests.exe       # chạy bộ kiểm thử (409 ca)
+build\debug\bin\game_tests.exe       # chạy bộ kiểm thử (423 ca)
 build\debug\bin\oop_game.exe         # chạy game (bản debug)
 
 cmake --preset release
