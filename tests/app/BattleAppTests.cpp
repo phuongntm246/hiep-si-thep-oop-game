@@ -85,6 +85,22 @@ TEST_CASE("BattleInputController drop on enemy plays card") {
     CHECK(b.engine().deck().size(core::Pile::Hand) == 4);
 }
 
+TEST_CASE("BattleInputController hit-test boundary: the enemy's left and top edges count, its right and bottom edges do not") {
+    struct Row {
+        float dx, dy;  // drop point as a fraction of the enemy's rectangle
+        bool hit;
+    };
+    for (const Row& row : {Row{0.0f, 0.5f, true}, Row{1.0f, 0.5f, false}, Row{0.5f, 0.0f, true}, Row{0.5f, 1.0f, false}}) {
+        CAPTURE(row.dx);
+        CAPTURE(row.dy);
+        InputBattle b;
+        const app::Rect area = b.layout.enemy(0, b.engine().enemyCount());
+        b.drag(b.card(0), {area.x + area.width * row.dx, area.y + area.height * row.dy});
+        CHECK(b.engine().player().currentEnergy() == (row.hit ? 2 : 3));
+        CHECK(b.engine().deck().size(core::Pile::Hand) == (row.hit ? 4 : 5));
+    }
+}
+
 TEST_CASE("BattleInputController drag state follows the pointer") {
     InputBattle b;
     InputSnapshot press;

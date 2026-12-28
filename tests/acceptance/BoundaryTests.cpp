@@ -345,7 +345,7 @@ TEST_CASE("LOGIC-BOUNDARY ngưỡng chuyển pha của Boss: 76 HP chưa đổi 
         boss->decideNextMove();
         CHECK(boss->nextIntent().baseDamage() == 14);  // phase 1 plans Hắc Kiếm either way
         boss->executeMove(ctx);
-        CHECK(ctx.phaseReports().size() == (row.enraged ? 1u : 0u));
+        REQUIRE(ctx.phaseReports().size() == (row.enraged ? 1u : 0u));  // element 0 is read below
         CHECK(boss->strength() == (row.enraged ? 4 : 0));
         CHECK(player.currentHp() == 80 - (row.enraged ? 24 : 14));
         if (!row.enraged) continue;
